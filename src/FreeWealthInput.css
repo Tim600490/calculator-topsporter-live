@@ -131,6 +131,7 @@
 }
 .free-wealth-start-row output { grid-column: 5; }
 .free-wealth-start-row + .free-wealth-start-row { margin-top: 14px; }
+.next-generation-age-note { margin: 12px 0 0; color: #6b7280; font-size: 12px; line-height: 1.5; }
 .free-wealth-phase-row + .free-wealth-phase-row {
   margin-top: 14px;
   padding-top: 14px;

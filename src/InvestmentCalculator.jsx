@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import "./FreeWealthInput.css";
-import { ACCOUNT_COLORS, createFreeWealthAccount, projectAccount, accountLifeline, accountVisibleEndAge, accountGraphValue } from "./freeWealthAccounts";
+import { ACCOUNT_COLORS, createFreeWealthAccount, projectAccount, accountLifeline, accountVisibleEndAge, accountGraphValue, monthlyDeposit, extraDeposit } from "./freeWealthAccounts";
+import { NEXT_GENERATION_COLORS, createNextGenerationAccount, athleteTimelineStartAge, nextGenerationTimeline } from "./nextGenerationAccounts";
 import {
   Area,
   Bar,
@@ -114,7 +115,8 @@ const AnchoredPotTooltip = ({ point, label, left, top, formatCurrency }) => {
   const rows = [
     { key: "vrij", color: "#d2bb5d", label: "Vrij Vermogen Animo", value: point.vrij || 0, bruto: false, netto: true },
     { key: "cfk", color: "#0d2a28", label: "CFK", value: point.cfk || 0, bruto: true },
-    { key: "pensioen", color: "#6672a8", label: "Pensioen Animo", value: point.pensioen || 0, bruto: true }
+    { key: "pensioen", color: "#6672a8", label: "Pensioen Animo", value: point.pensioen || 0, bruto: true },
+    { key: "nextgen", color: "#ffa07a", label: "Next Generation Animo", value: point.nextgen || 0, netto: true }
   ].filter((row) => row.value > 0);
 
   return (
@@ -163,7 +165,8 @@ const LifelineHoverTooltip = ({
   activeSeriesKey,
   focusedSeriesKey,
   focusedScenarioMode,
-  accountNames = []
+  accountNames = [],
+  nextGenerationNames = []
 }) => {
   if (!active || !payload || payload.length === 0) {
     return null;
@@ -189,9 +192,10 @@ const LifelineHoverTooltip = ({
       exampleKey: "pensioenExample",
       bruto: true
     },
-    nextgen: { color: "#ffa07a", label: "Next Generation Animo", netto: true }
+    nextgen: { color: NEXT_GENERATION_COLORS[0], label: `Next Generation · ${nextGenerationNames[0] || "Kind 1"}`, netto: true },
+    nextgen2: { color: NEXT_GENERATION_COLORS[1], label: `Next Generation · ${nextGenerationNames[1] || "Kind 2"}`, netto: true }
   };
-  const availableSeriesKeys = ["vva", "vva2", "cfk", "pensioen", "nextgen"].filter((key) => (rawPoint[key] || 0) > 0);
+  const availableSeriesKeys = ["vva", "vva2", "cfk", "pensioen", "nextgen", "nextgen2"].filter((key) => (rawPoint[key] || 0) > 0);
   const selectedSeriesKey = availableSeriesKeys.includes(activeSeriesKey) ? activeSeriesKey : null;
   if (!selectedSeriesKey) {
     return null;
@@ -408,33 +412,65 @@ const InvestmentCalculator = () => {
   const [phase6EndYear2, setPhase6EndYear2] = useState(0);
   const [investmentHorizon2, setInvestmentHorizon2] = useState(20);
   const [startAge2, setStartAge2] = useState(18);
-  const [startAmount3, setStartAmount3] = useState(0);
-  const [phase1MonthlyDeposit3, setPhase1MonthlyDeposit3] = useState(0);
-  const [phase1Years3, setPhase1Years3] = useState(0);
-  const [phase2MonthlyDeposit3, setPhase2MonthlyDeposit3] = useState(0);
-  const [phase2EndYear3, setPhase2EndYear3] = useState(0);
-  const [phase3MonthlyDeposit3, setPhase3MonthlyDeposit3] = useState(0);
-  const [phase3EndYear3, setPhase3EndYear3] = useState(0);
-  const [investmentHorizon3, setInvestmentHorizon3] = useState(20);
-  const [startAge3, setStartAge3] = useState(18);
-  const [childAge3, setChildAge3] = useState(1);
+  const [nextGenerationAccounts, setNextGenerationAccounts] = useState(() => [createNextGenerationAccount()]);
+  const [activeNextGenerationAccount, setActiveNextGenerationAccount] = useState(0);
+  const currentNextGenerationAccount = nextGenerationAccounts[activeNextGenerationAccount];
+  const bindNextGenerationField = (key) => [
+    currentNextGenerationAccount[key],
+    (next) => setNextGenerationAccounts((accounts) => {
+      const account = accounts[activeNextGenerationAccount];
+      const value = typeof next === "function" ? next(account[key]) : next;
+      return Object.is(account[key], value) ? accounts : accounts.map((entry, index) =>
+        index === activeNextGenerationAccount ? { ...entry, [key]: value } : entry);
+    })
+  ];
+  const chooseNextGenerationAccount = (index) => {
+    setActiveNextGenerationAccount(index);
+    setHoveredIndex3(null);
+  };
+  const addNextGenerationAccount = () => {
+    if (nextGenerationAccounts.length >= 2) return;
+    setNextGenerationAccounts(accounts => [...accounts, createNextGenerationAccount(accounts.length)]);
+    setActiveNextGenerationAccount(1);
+    setHoveredIndex3(null);
+    setActiveScenarioBandKey(null);
+  };
+  const nextGenerationProjections = useMemo(() => nextGenerationAccounts.map(account => ({
+    expected: projectAccount(account).at(-1).balance,
+    low: projectAccount(account, undefined, "low").at(-1).balance,
+    high: projectAccount(account, undefined, "high").at(-1).balance
+  })), [nextGenerationAccounts]);
+  const [startAmount3, setStartAmount3] = bindNextGenerationField("startAmount");
+  const [phase1MonthlyDeposit3, setPhase1MonthlyDeposit3] = bindNextGenerationField("phase1MonthlyDeposit");
+  const [phase1Years3, setPhase1Years3] = bindNextGenerationField("phase1Years");
+  const [phase2MonthlyDeposit3, setPhase2MonthlyDeposit3] = bindNextGenerationField("phase2MonthlyDeposit");
+  const [phase2EndYear3, setPhase2EndYear3] = bindNextGenerationField("phase2EndYear");
+  const [phase3MonthlyDeposit3, setPhase3MonthlyDeposit3] = bindNextGenerationField("phase3MonthlyDeposit");
+  const [phase3EndYear3, setPhase3EndYear3] = bindNextGenerationField("phase3EndYear");
+  const [investmentHorizon3, setInvestmentHorizon3] = bindNextGenerationField("investmentHorizon");
+  const [startAge3, setStartAge3] = bindNextGenerationField("startAge");
+  const [phase4MonthlyDeposit3, setPhase4MonthlyDeposit3] = bindNextGenerationField("phase4MonthlyDeposit");
+  const [phase4EndYear3, setPhase4EndYear3] = bindNextGenerationField("phase4EndYear");
+  const [phase5MonthlyDeposit3, setPhase5MonthlyDeposit3] = bindNextGenerationField("phase5MonthlyDeposit");
+  const [phase5EndYear3, setPhase5EndYear3] = bindNextGenerationField("phase5EndYear");
+  const [phase6MonthlyDeposit3, setPhase6MonthlyDeposit3] = bindNextGenerationField("phase6MonthlyDeposit");
+  const [phase6EndYear3, setPhase6EndYear3] = bindNextGenerationField("phase6EndYear");
+  const [visibleNextGenerationPhaseCount, setVisibleNextGenerationPhaseCount] = bindNextGenerationField("visibleFreeWealthPhaseCount");
+  const [visibleNextGenerationExtraCount, setVisibleNextGenerationExtraCount] = bindNextGenerationField("visibleFreeWealthExtraCount");
+  const [nextGenerationDurationInputs, setNextGenerationDurationInputs] = bindNextGenerationField("freeWealthDurationInputs");
   const aowAge = 68;
   const [oneTimeExtras, setOneTimeExtras] = bindAccountField("oneTimeExtras");
   const [oneTimeExtras2, setOneTimeExtras2] = useState(Array.from({ length: 6 }, () => ({ amount: 0, year: 0, month: 0 })));
-  const [oneTimeExtras3, setOneTimeExtras3] = useState([
-    { amount: 0, year: 5, month: 6 },
-    { amount: 0, year: 5, month: 6 },
-    { amount: 0, year: 5, month: 6 }
-  ]);
+  const [oneTimeExtras3, setOneTimeExtras3] = bindNextGenerationField("oneTimeExtras");
   const [startDepositsInYear2, setStartDepositsInYear2] = bindAccountField("startDepositsInYear2");
   const [startDepositsInYear22, setStartDepositsInYear22] = useState(false);
-  const [startDepositsInYear23, setStartDepositsInYear23] = useState(false);
+  const [startDepositsInYear23, setStartDepositsInYear23] = bindNextGenerationField("startDepositsInYear2");
   const [profile, setProfile] = bindAccountField("profile");
   const [profile2, setProfile2] = useState("Gedreven");
-  const [profile3, setProfile3] = useState("Gedreven");
+  const [profile3, setProfile3] = bindNextGenerationField("profile");
   const [isCalculatorExpanded, setIsCalculatorExpanded] = bindAccountField("isCalculatorExpanded");
   const [isCalculatorExpanded2, setIsCalculatorExpanded2] = useState(false);
-  const [isCalculatorExpanded3, setIsCalculatorExpanded3] = useState(false);
+  const [isCalculatorExpanded3, setIsCalculatorExpanded3] = bindNextGenerationField("isCalculatorExpanded");
   const [visibleFreeWealthPhaseCount, setVisibleFreeWealthPhaseCount] = bindAccountField("visibleFreeWealthPhaseCount");
   const [visibleFreeWealthExtraCount, setVisibleFreeWealthExtraCount] = bindAccountField("visibleFreeWealthExtraCount");
   const [freeWealthDurationInputs, setFreeWealthDurationInputs] = bindAccountField("freeWealthDurationInputs");
@@ -515,7 +551,8 @@ const InvestmentCalculator = () => {
     freeWealthHorizonAge
   );
   const freeWealthVisibleEndAge = Math.max(freeWealthHorizonAge, freeWealthLastPayoutAge);
-  const timelineStartAge = Math.min(...freeWealthAccounts.map((account) => account.startAge), startAge2, startAge3);
+  const timelineStartAge = athleteTimelineStartAge(freeWealthAccounts, startAge2);
+  const nextGenerationAthleteStartAge = timelineStartAge;
   const cfkExpectedValueAtPayoutStart = useMemo(() => {
     const cfkGrowthRate = cfkReturnRate / 100;
     const yearsToPayoutStart = Math.max(0, cfkStartAge - careerStartAge);
@@ -600,28 +637,15 @@ const InvestmentCalculator = () => {
   }, [phase1Years2, phase2EndYear2, phase3EndYear2, phase4EndYear2, phase5EndYear2, phase6EndYear2, investmentHorizon2]);
 
   useEffect(() => {
-    if (phase1Years3 > investmentHorizon3) {
-      setPhase1Years3(investmentHorizon3);
-      return;
-    }
-    if (phase2EndYear3 > investmentHorizon3) {
-      setPhase2EndYear3(investmentHorizon3);
-      return;
-    }
-    if (phase3EndYear3 > investmentHorizon3) {
-      setPhase3EndYear3(investmentHorizon3);
-      return;
-    }
-    const minPhase2End = phase2MonthlyDeposit3 > 0 || phase3MonthlyDeposit3 > 0 ? phase1Years3 : 0;
-    if (phase2EndYear3 < minPhase2End) {
-      setPhase2EndYear3(minPhase2End);
-      return;
-    }
-    const minPhase3End = phase3MonthlyDeposit3 > 0 ? phase2EndYear3 : 0;
-    if (phase3EndYear3 < minPhase3End) {
-      setPhase3EndYear3(minPhase3End);
-    }
-  }, [phase1Years3, phase2EndYear3, phase3EndYear3, phase2MonthlyDeposit3, phase3MonthlyDeposit3, investmentHorizon3]);
+    const ends = [phase1Years3, phase2EndYear3, phase3EndYear3, phase4EndYear3, phase5EndYear3, phase6EndYear3];
+    const setters = [setPhase1Years3, setPhase2EndYear3, setPhase3EndYear3, setPhase4EndYear3, setPhase5EndYear3, setPhase6EndYear3];
+    let previous = 0;
+    ends.forEach((end, index) => {
+      const normalized = Math.max(previous, Math.min(investmentHorizon3, Math.max(0, Number(end) || 0)));
+      if (normalized !== end) setters[index](normalized);
+      previous = normalized;
+    });
+  }, [activeNextGenerationAccount, phase1Years3, phase2EndYear3, phase3EndYear3, phase4EndYear3, phase5EndYear3, phase6EndYear3, investmentHorizon3]);
 
   useEffect(() => {
     if (startAge < 18) {
@@ -642,34 +666,6 @@ const InvestmentCalculator = () => {
       setStartAge2(50);
     }
   }, [startAge2]);
-
-  useEffect(() => {
-    if (startAge3 < 18) {
-      setStartAge3(18);
-      return;
-    }
-    if (startAge3 > 50) {
-      setStartAge3(50);
-    }
-  }, [startAge3]);
-
-  useEffect(() => {
-    if (startAmount3 > 6500) {
-      setStartAmount3(6500);
-    }
-    if (startAmount3 < 0) {
-      setStartAmount3(0);
-    }
-  }, [startAmount3]);
-
-  useEffect(() => {
-    setChildAge3((prev) => Math.max(1, Math.min(15, prev)));
-  }, []);
-
-  useEffect(() => {
-    const derivedHorizon = Math.max(1, 18 - childAge3);
-    setInvestmentHorizon3(derivedHorizon);
-  }, [childAge3]);
 
   useEffect(() => {
     setFreeWealthPayouts((prev) => {
@@ -728,8 +724,8 @@ const InvestmentCalculator = () => {
     setOneTimeExtras3((prev) => {
       const next = prev.map((entry) => ({
         amount: clampEuro(entry.amount, 0, 5000000),
-        year: normalizeYear(entry.year, investmentHorizon3),
-        month: normalizeMonth(entry.month)
+        year: entry.year === 0 && entry.month === 0 ? 0 : normalizeYear(entry.year, investmentHorizon3),
+        month: entry.year === 0 && entry.month === 0 ? 0 : normalizeMonth(entry.month)
       }));
       const changed = next.some(
         (entry, idx) =>
@@ -737,7 +733,7 @@ const InvestmentCalculator = () => {
       );
       return changed ? next : prev;
     });
-  }, [investmentHorizon3]);
+  }, [activeNextGenerationAccount, investmentHorizon3]);
 
   const getMonthlyDepositForMonth = (absoluteMonth) => {
     const monthInDepositTimeline = startDepositsInYear2 ? absoluteMonth - 12 : absoluteMonth;
@@ -825,36 +821,8 @@ const InvestmentCalculator = () => {
       return sum + (absoluteMonth === targetMonth ? entry.amount : 0);
     }, 0);
 
-  const getMonthlyDepositForMonth3 = (absoluteMonth) => {
-    const monthInDepositTimeline = startDepositsInYear23 ? absoluteMonth - 12 : absoluteMonth;
-    if (monthInDepositTimeline <= 0) {
-      return 0;
-    }
-
-    const phase1Months = phase1Years3 * 12;
-    const phase2Months = phase2EndYear3 * 12;
-    const phase3Months = phase3EndYear3 * 12;
-
-    if (monthInDepositTimeline <= phase1Months) {
-      return phase1MonthlyDeposit3;
-    }
-    if (monthInDepositTimeline <= phase2Months) {
-      return phase2MonthlyDeposit3;
-    }
-    if (monthInDepositTimeline <= phase3Months) {
-      return phase3MonthlyDeposit3;
-    }
-    return 0;
-  };
-
-  const getOneTimeExtraForMonth3 = (absoluteMonth) =>
-    oneTimeExtras3.reduce((sum, entry) => {
-      if (entry.amount <= 0) {
-        return sum;
-      }
-      const targetMonth = (entry.year - 1) * 12 + entry.month;
-      return sum + (absoluteMonth === targetMonth ? entry.amount : 0);
-    }, 0);
+  const getMonthlyDepositForMonth3 = (month) => monthlyDeposit(currentNextGenerationAccount, month);
+  const getOneTimeExtraForMonth3 = (month) => extraDeposit(currentNextGenerationAccount, month);
 
   const updateOneTimeExtra = (index, key, rawValue) => {
     setOneTimeExtras((prev) =>
@@ -996,23 +964,9 @@ const InvestmentCalculator = () => {
     setPensionAowEnabled(false);
     setPensionYearsAbroad("");
 
-    setStartAmount3(0);
-    setStartAge3(18);
-    setChildAge3(1);
-    setPhase1MonthlyDeposit3(0);
-    setPhase1Years3(0);
-    setPhase2MonthlyDeposit3(0);
-    setPhase2EndYear3(0);
-    setPhase3MonthlyDeposit3(0);
-    setPhase3EndYear3(0);
-    setInvestmentHorizon3(17);
-    setProfile3("Gedreven");
-    setStartDepositsInYear23(false);
-    setOneTimeExtras3([
-      { amount: 0, year: 5, month: 6 },
-      { amount: 0, year: 5, month: 6 },
-      { amount: 0, year: 5, month: 6 }
-    ]);
+    setNextGenerationAccounts([createNextGenerationAccount()]);
+    setActiveNextGenerationAccount(0);
+    setHoveredIndex3(null);
   };
 
   const applyExamplePreset = () => {
@@ -1094,23 +1048,13 @@ const InvestmentCalculator = () => {
     setPensionAowEnabled(true);
     setPensionYearsAbroad("2");
 
-    setStartAmount3(6500);
-    setStartAge3(28);
-    setChildAge3(3);
-    setPhase1MonthlyDeposit3(0);
-    setPhase1Years3(0);
-    setPhase2MonthlyDeposit3(0);
-    setPhase2EndYear3(0);
-    setPhase3MonthlyDeposit3(0);
-    setPhase3EndYear3(0);
-    setInvestmentHorizon3(15);
-    setProfile3("Gedreven");
-    setStartDepositsInYear23(false);
-    setOneTimeExtras3([
-      { amount: 0, year: 5, month: 6 },
-      { amount: 0, year: 5, month: 6 },
-      { amount: 0, year: 5, month: 6 }
-    ]);
+    setNextGenerationAccounts([{
+      ...createNextGenerationAccount(),
+      startAge: 3, startAmount: 6500, investmentHorizon: 15,
+      phase1MonthlyDeposit: 500, phase1Years: 15
+    }]);
+    setActiveNextGenerationAccount(0);
+    setHoveredIndex3(null);
   };
 
   const toggleExamplePreset = () => {
@@ -1370,43 +1314,10 @@ const InvestmentCalculator = () => {
   const pensionGrossContributionTotal = startAmount2 + pensionPeriodicContributionTotal + pensionOneTimeContributionTotal;
   const pensionNetOwnContributionTotal = pensionGrossContributionTotal - pensionTaxRefundOnOneTimeContributions;
 
-  const calculationData3 = useMemo(() => {
-    const data = [];
-    let currentBalance = 0;
-    let totalExtraDeposits = 0;
-
-    const monthlyReturn = annualReturn3 / 12;
-
-    for (let year = 1; year <= investmentHorizon3; year++) {
-      const yearStartBalance = currentBalance;
-
-      for (let month = 1; month <= 12; month++) {
-        currentBalance = currentBalance * (1 + monthlyReturn);
-      }
-
-      // Jaarlijkse eenmalige inleg gelijk aan startbedrag.
-      currentBalance += startAmount3;
-      totalExtraDeposits += startAmount3;
-
-      const totalDeposits = totalExtraDeposits;
-      const accruedInterest = currentBalance - totalDeposits;
-
-      data.push({
-        year,
-        balance: currentBalance,
-        deposits: totalExtraDeposits,
-        interest: accruedInterest,
-        initialBalance: 0,
-        yearStartBalance
-      });
-    }
-
-    return data;
-  }, [
-    startAmount3,
-    investmentHorizon3,
-    annualReturn3
-  ]);
+  const calculationData3 = useMemo(
+    () => projectAccount(currentNextGenerationAccount).slice(1),
+    [currentNextGenerationAccount]
+  );
 
   const finalBalance3 = calculationData3[calculationData3.length - 1]?.balance || 0;
 
@@ -1598,34 +1509,8 @@ const InvestmentCalculator = () => {
   const worstCaseBalance2 = calculateWorstCase2();
   const bestCaseBalance2 = calculateBestCase2();
 
-  const calculateWorstCase3 = () => {
-    let currentBalance = 0;
-    const monthlyReturn = worstCaseProfiles[profile3] / 12;
-
-    for (let year = 1; year <= investmentHorizon3; year++) {
-      for (let month = 1; month <= 12; month++) {
-        currentBalance = currentBalance * (1 + monthlyReturn);
-      }
-      currentBalance += startAmount3;
-    }
-    return currentBalance;
-  };
-
-  const calculateBestCase3 = () => {
-    let currentBalance = 0;
-    const monthlyReturn = bestCaseProfiles[profile3] / 12;
-
-    for (let year = 1; year <= investmentHorizon3; year++) {
-      for (let month = 1; month <= 12; month++) {
-        currentBalance = currentBalance * (1 + monthlyReturn);
-      }
-      currentBalance += startAmount3;
-    }
-    return currentBalance;
-  };
-
-  const worstCaseBalance3 = calculateWorstCase3();
-  const bestCaseBalance3 = calculateBestCase3();
+  const worstCaseBalance3 = nextGenerationProjections[activeNextGenerationAccount].low;
+  const bestCaseBalance3 = nextGenerationProjections[activeNextGenerationAccount].high;
 
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat("nl-NL", {
@@ -1893,22 +1778,6 @@ const InvestmentCalculator = () => {
       }
       return Math.max(0, balance);
     };
-    const getNextGenerationBalanceAtAge = (age) => {
-      if (age < startAge3) {
-        return 0;
-      }
-      let balance = 0;
-      const months = (age - startAge3) * 12;
-      for (let month = 1; month <= months; month++) {
-        balance = balance * (1 + annualReturn3 / 12);
-        const withinCalculatorHorizon = month <= investmentHorizon3 * 12;
-        const isYearlyDepositMonth = month % 12 === 0;
-        if (withinCalculatorHorizon && isYearlyDepositMonth) {
-          balance += startAmount3;
-        }
-      }
-      return Math.max(0, balance);
-    };
     const pensionCapitalAtAow = getPensionBalanceAtAge(aowAge);
     const pensionPayoutGrowthRate = pensionReturnRate / 100;
     const pensionMaxAnnualGross = 27192; // 2026 grensbedrag
@@ -1962,9 +1831,8 @@ const InvestmentCalculator = () => {
     // Each free-wealth account is simulated independently below.
     let pensionBalance = 0;
     let pensionBalanceDuringPayout = pensionCapitalAtAow;
-    let nextGenerationBalance = 0;
     const freeWealthEndAge = Math.max(...freeWealthAccounts.map(accountVisibleEndAge));
-    const nextGenerationHorizonAge = startAge3 + investmentHorizon3;
+    const nextGenerationHorizonAge = nextGenerationAthleteStartAge + Math.max(...nextGenerationAccounts.map(account => account.investmentHorizon));
     const maxPayoutToAge = freeWealthPayouts.reduce(
       (max, row) => (row.amount > 0 ? Math.max(max, row.toAge) : max),
       startAge
@@ -1979,7 +1847,7 @@ const InvestmentCalculator = () => {
           ...account.freeWealthPayouts.map((row) => row.amount > 0 ? row.toAge + 5 : account.startAge + 5)
         )),
         startAge + investmentHorizon + 1,
-        startAge3 + investmentHorizon3 + 1,
+        nextGenerationHorizonAge + 1,
         aowAge + pensionPayoutYears,
         aowAge + 1,
         careerEndAge + 1,
@@ -1989,6 +1857,7 @@ const InvestmentCalculator = () => {
 
     const incomeData = [];
     const potData = [];
+    const nextGenerationByAge = new Map(nextGenerationTimeline(nextGenerationAccounts, nextGenerationAthleteStartAge).map(row => [row.age, row]));
     const freeAccountTimelines = freeWealthAccounts.map((account) =>
       new Map(accountLifeline(account, maxAge).map((row) => [row.age, row])));
 
@@ -2052,11 +1921,7 @@ const InvestmentCalculator = () => {
         aowIncome = aowAnnualIncome;
       }
 
-      if (age >= startAge3 && age <= nextGenerationHorizonAge) {
-        nextGenerationBalance = getNextGenerationBalanceAtAge(age);
-      } else {
-        nextGenerationBalance = 0;
-      }
+      const nextGenerationPoint = nextGenerationByAge.get(age);
 
       incomeData.push({
         age,
@@ -2073,7 +1938,9 @@ const InvestmentCalculator = () => {
         vva1: accountPoints[0]?.balance ?? null,
         vva2: accountPoints[1]?.balance ?? null,
         pensioen: pensionBalance,
-        nextgen: age >= startAge3 && age <= nextGenerationHorizonAge ? nextGenerationBalance : null
+        nextgen: nextGenerationPoint?.nextgen ?? null,
+        ng1: nextGenerationPoint?.ng1 ?? null,
+        ng2: nextGenerationPoint?.ng2 ?? null
       });
     }
 
@@ -2099,6 +1966,8 @@ const InvestmentCalculator = () => {
     };
   }, [
     freeWealthAccounts,
+    nextGenerationAccounts,
+    nextGenerationAthleteStartAge,
     aowAge,
     annualReturn,
     annualReturn2,
@@ -2240,7 +2109,6 @@ const InvestmentCalculator = () => {
     const ZERO_EPSILON = 1; // euro
     const cfkState = { seenPositive: false, hitZero: false };
     const pensioenState = { seenPositive: false, hitZero: false };
-    const nextgenState = { seenPositive: false, hitZero: false };
 
     const normalizeSeriesValue = (rawValue, state) => {
       if (rawValue == null) {
@@ -2326,14 +2194,12 @@ const InvestmentCalculator = () => {
       const secondAccount = freeWealthAccounts[1];
       const rawVva2 = secondAccount ? accountGraphValue(secondAccount, row.age, row.vva2, accountProjections[1].expected > 0) : null;
       const rawPensioen = row.age >= startAge2 ? row.pensioen : null;
-      const rawNextGen =
-        row.age >= startAge3 && row.age <= lifeline.nextGenerationHorizonAge ? row.nextgen : null;
+
 
       const cfkValue = normalizeSeriesValue(rawCfk, cfkState);
       const vvaValue = rawVva;
       const vva2Value = rawVva2;
       const pensioenValue = normalizeSeriesValue(rawPensioen, pensioenState);
-      const nextgenValue = normalizeSeriesValue(rawNextGen, nextgenState);
 
       return {
         age: row.age,
@@ -2356,7 +2222,8 @@ const InvestmentCalculator = () => {
             ? Math.max(0, pensioenValue * (pensionScenarioHighFactor - pensionScenarioLowFactor))
             : null,
         pensioen: pensioenValue,
-        nextgen: nextgenValue
+        nextgen: row.ng1,
+        nextgen2: row.ng2
       };
     });
 
@@ -2399,19 +2266,21 @@ const InvestmentCalculator = () => {
   const lifelineWeekGraphData = useMemo(() => {
     const firstRow = lifelineCfkGraphData[0] ?? { cfk: null, vva: 0, pensioen: 0, nextgen: 0 };
     const cfkStartRow = lifelineCfkGraphData.find((row) => row.age >= careerStartAge && row.cfk != null) ?? firstRow;
-    const nextGenStartRow = lifelineCfkGraphData.find((row) => row.age >= startAge3 && row.nextgen != null) ?? firstRow;
+    const nextGenStartRow = lifelineCfkGraphData.find((row) => row.nextgen != null) ?? firstRow;
     const weekStartCfk = hasCfk ? cfkStartRow.cfk ?? 0 : null;
     const weekStartVva = lifelineCfkGraphData.find((row) => row.vva != null)?.vva ?? null;
     const weekStartVva2 = lifelineCfkGraphData.find((row) => row.vva2 != null)?.vva2 ?? null;
     const weekStartPensioen = hasPension ? firstRow.pensioen ?? 0 : null;
-    const weekStartNextGen = hasNextGeneration ? nextGenStartRow.nextgen ?? 0 : null;
+    const weekStartNextGen = nextGenStartRow.nextgen ?? null;
+    const weekStartNextGen2 = lifelineCfkGraphData.find(row => row.nextgen2 != null)?.nextgen2 ?? null;
     return Array.from({ length: 7 }, (_, index) => ({
       day: index + 1,
       cfk: weekStartCfk,
       vva: weekStartVva,
       vva2: weekStartVva2,
       pensioen: weekStartPensioen,
-      nextgen: weekStartNextGen
+      nextgen: weekStartNextGen,
+      nextgen2: weekStartNextGen2
     }));
   }, [careerStartAge, lifelineCfkGraphData, hasCfk, hasPension, hasNextGeneration, startAge, startAge3]);
   const lifelineVisiblePhases = useMemo(() => {
@@ -2475,7 +2344,7 @@ const InvestmentCalculator = () => {
         7: "zondag"
       };
       const maxWeekValue = Math.max(
-        ...lifelineWeekGraphData.map((row) => Math.max(row.cfk || 0, row.vva || 0, row.vva2 || 0, row.pensioen || 0, row.nextgen || 0)),
+        ...lifelineWeekGraphData.map((row) => Math.max(row.cfk || 0, row.vva || 0, row.vva2 || 0, row.pensioen || 0, row.nextgen || 0, row.nextgen2 || 0)),
         0
       );
       const weekMarkerTopValue = maxWeekValue > 0 ? maxWeekValue * 0.72 : 2.3;
@@ -2533,14 +2402,14 @@ const InvestmentCalculator = () => {
   const lifelineYAxisMax = useMemo(() => {
     if (lifelineZoomMode === "week") {
       const weekMax = Math.max(
-        ...lifelineChartView.data.map((row) => Math.max(row.cfk || 0, row.vva || 0, row.vva2 || 0, row.pensioen || 0, row.nextgen || 0)),
+        ...lifelineChartView.data.map((row) => Math.max(row.cfk || 0, row.vva || 0, row.vva2 || 0, row.pensioen || 0, row.nextgen || 0, row.nextgen2 || 0)),
         4
       );
       return Math.max(4, weekMax * 1.05);
     }
 
     const lineMax = Math.max(
-      ...lifelineChartView.data.map((row) => Math.max(row.cfk || 0, row.vva || 0, row.vva2 || 0, row.pensioen || 0, row.nextgen || 0)),
+      ...lifelineChartView.data.map((row) => Math.max(row.cfk || 0, row.vva || 0, row.vva2 || 0, row.pensioen || 0, row.nextgen || 0, row.nextgen2 || 0)),
       0
     );
     const aowOverlayMax = hasAowIncome
@@ -2727,12 +2596,9 @@ const InvestmentCalculator = () => {
     pensionNetOwnContributionTotal > 0
       ? (pensionReturnOnNetContribution / pensionNetOwnContributionTotal) * 100
       : 0;
-  const nextGenerationExpectedEndResult = finalBalance3;
   const isLifelineFocusMode = Boolean(activeScenarioBandKey);
   const showLifelineCfkLine = hasCfk && (!isLifelineFocusMode || activeScenarioBandKey === "cfk");
   const showLifelinePensioenLine = hasPension && (!isLifelineFocusMode || activeScenarioBandKey === "pensioen");
-  const showLifelineNextGenLine =
-    hasNextGeneration && (!isLifelineFocusMode || activeScenarioBandKey === "nextgen");
   const cycleScenarioFocus = (key) => {
     setActiveScenarioBandKey((prevKey) => {
       if (prevKey !== key) {
@@ -2897,8 +2763,6 @@ const InvestmentCalculator = () => {
       setStartAmount: setStartAmount3,
       startAge: startAge3,
       setStartAge: setStartAge3,
-      childAge: childAge3,
-      setChildAge: setChildAge3,
       phase1MonthlyDeposit: phase1MonthlyDeposit3,
       setPhase1MonthlyDeposit: setPhase1MonthlyDeposit3,
       phase1Years: phase1Years3,
@@ -2915,18 +2779,18 @@ const InvestmentCalculator = () => {
       setPhase3MonthlyDeposit: setPhase3MonthlyDeposit3,
       phase3EndYear: phase3EndYear3,
       setPhase3EndYear: setPhase3EndYear3,
-      phase4MonthlyDeposit: 0,
-      setPhase4MonthlyDeposit: () => {},
-      phase4EndYear: 0,
-      setPhase4EndYear: () => {},
-      phase5MonthlyDeposit: 0,
-      setPhase5MonthlyDeposit: () => {},
-      phase5EndYear: 0,
-      setPhase5EndYear: () => {},
-      phase6MonthlyDeposit: 0,
-      setPhase6MonthlyDeposit: () => {},
-      phase6EndYear: 0,
-      setPhase6EndYear: () => {},
+      phase4MonthlyDeposit: phase4MonthlyDeposit3,
+      setPhase4MonthlyDeposit: setPhase4MonthlyDeposit3,
+      phase4EndYear: phase4EndYear3,
+      setPhase4EndYear: setPhase4EndYear3,
+      phase5MonthlyDeposit: phase5MonthlyDeposit3,
+      setPhase5MonthlyDeposit: setPhase5MonthlyDeposit3,
+      phase5EndYear: phase5EndYear3,
+      setPhase5EndYear: setPhase5EndYear3,
+      phase6MonthlyDeposit: phase6MonthlyDeposit3,
+      setPhase6MonthlyDeposit: setPhase6MonthlyDeposit3,
+      phase6EndYear: phase6EndYear3,
+      setPhase6EndYear: setPhase6EndYear3,
       startDepositsInYear2: startDepositsInYear23,
       setStartDepositsInYear2: setStartDepositsInYear23,
       isOneTimeExtrasExpanded: false,
@@ -3028,14 +2892,22 @@ const InvestmentCalculator = () => {
           bestCaseBalanceCurrent
         } = model;
         const isNextGeneration = calculatorIndex === 2;
-        const visiblePhaseCount = isPrimary ? visibleFreeWealthPhaseCount : visiblePensionPhaseCount;
-        const setVisiblePhaseCount = isPrimary ? setVisibleFreeWealthPhaseCount : setVisiblePensionPhaseCount;
-        const visibleExtraCount = isPrimary ? visibleFreeWealthExtraCount : visiblePensionExtraCount;
-        const setVisibleExtraCount = isPrimary ? setVisibleFreeWealthExtraCount : setVisiblePensionExtraCount;
-        const durationInputs = isPrimary ? freeWealthDurationInputs : pensionDurationInputs;
-        const setDurationInputs = isPrimary ? setFreeWealthDurationInputs : setPensionDurationInputs;
-        const setPanelExtras = isPrimary ? setOneTimeExtras : setOneTimeExtras2;
-        const startAmountMax = isPrimary ? 5000000 : isNextGeneration ? 6500 : 1000000;
+        const visiblePhaseCount = isNextGeneration ? visibleNextGenerationPhaseCount : isPrimary ? visibleFreeWealthPhaseCount : visiblePensionPhaseCount;
+        const setVisiblePhaseCount = isNextGeneration ? setVisibleNextGenerationPhaseCount : isPrimary ? setVisibleFreeWealthPhaseCount : setVisiblePensionPhaseCount;
+        const visibleExtraCount = isNextGeneration ? visibleNextGenerationExtraCount : isPrimary ? visibleFreeWealthExtraCount : visiblePensionExtraCount;
+        const setVisibleExtraCount = isNextGeneration ? setVisibleNextGenerationExtraCount : isPrimary ? setVisibleFreeWealthExtraCount : setVisiblePensionExtraCount;
+        const durationInputs = isNextGeneration ? nextGenerationDurationInputs : isPrimary ? freeWealthDurationInputs : pensionDurationInputs;
+        const setDurationInputs = isNextGeneration ? setNextGenerationDurationInputs : isPrimary ? setFreeWealthDurationInputs : setPensionDurationInputs;
+        const setPanelExtras = isNextGeneration ? setOneTimeExtras3 : isPrimary ? setOneTimeExtras : setOneTimeExtras2;
+        const startAmountMax = isPrimary || isNextGeneration ? 5000000 : 1000000;
+        const hasAccountTabs = isPrimary || isNextGeneration;
+        const panelAccounts = isNextGeneration ? nextGenerationAccounts : freeWealthAccounts;
+        const panelActiveAccount = isNextGeneration ? activeNextGenerationAccount : activeFreeWealthAccount;
+        const panelAccount = panelAccounts[panelActiveAccount];
+        const setPanelAccounts = isNextGeneration ? setNextGenerationAccounts : setFreeWealthAccounts;
+        const choosePanelAccount = isNextGeneration ? chooseNextGenerationAccount : chooseFreeWealthAccount;
+        const addPanelAccount = isNextGeneration ? addNextGenerationAccount : addFreeWealthAccount;
+        const panelColors = isNextGeneration ? NEXT_GENERATION_COLORS : ACCOUNT_COLORS;
         const startAmountFill = startAmountMax === 0 ? 0 : (startAmount / startAmountMax) * 100;
         const phase2MinYear = phase1Years;
         const phase2FillPercentage =
@@ -3062,16 +2934,14 @@ const InvestmentCalculator = () => {
           investmentHorizon - phase6MinYear === 0
             ? 0
             : ((phase6EndYear - phase6MinYear) / (investmentHorizon - phase6MinYear)) * 100;
-        const primaryPhaseRows = !isNextGeneration
-          ? [
+        const primaryPhaseRows = [
               { label: "Fase 1", start: 0, end: phase1Years, amount: phase1MonthlyDeposit, setEnd: setPhase1Years, setAmount: setPhase1MonthlyDeposit },
               { label: "Fase 2", start: phase1Years, end: phase2EndYear, amount: phase2MonthlyDeposit, setEnd: setPhase2EndYear, setAmount: setPhase2MonthlyDeposit },
               { label: "Fase 3", start: phase2EndYear, end: phase3EndYear, amount: phase3MonthlyDeposit, setEnd: setPhase3EndYear, setAmount: setPhase3MonthlyDeposit },
               { label: "Fase 4", start: phase3EndYear, end: phase4EndYear, amount: phase4MonthlyDeposit, setEnd: setPhase4EndYear, setAmount: setPhase4MonthlyDeposit },
               { label: "Fase 5", start: phase4EndYear, end: phase5EndYear, amount: phase5MonthlyDeposit, setEnd: setPhase5EndYear, setAmount: setPhase5MonthlyDeposit },
               { label: "Fase 6", start: phase5EndYear, end: phase6EndYear, amount: phase6MonthlyDeposit, setEnd: setPhase6EndYear, setAmount: setPhase6MonthlyDeposit }
-            ]
-          : [];
+            ];
         const removeFreeWealthPhase = (index) => {
           const remaining = primaryPhaseRows
             .filter((_, rowIndex) => rowIndex !== index)
@@ -3180,7 +3050,7 @@ const InvestmentCalculator = () => {
         >
         {/* Left Panel - Input Controls (40% on desktop) */}
         <div
-          className={!isNextGeneration ? "free-wealth-panel-shell" : undefined}
+          className="free-wealth-panel-shell"
           style={{
             width: isDesktop ? "40%" : "100%",
             backgroundColor: "#F7F5E9",
@@ -3190,30 +3060,29 @@ const InvestmentCalculator = () => {
             marginBottom: isDesktop ? "0" : "32px"
           }}
         >
-          {!isNextGeneration && (
-            <div className="free-wealth-input-panel" aria-label={isPrimary ? "Invoer Vrij Vermogen" : "Invoer Pensioen vermogen"} key={isPrimary ? currentFreeWealthAccount.id : "pension"}>
-              {isPrimary && <>
-              <div className="free-wealth-account-tabs" role="group" aria-label="Vrij Vermogen rekeningen">
-                {freeWealthAccounts.map((account, index) => (
-                  <button key={account.id} type="button" aria-pressed={activeFreeWealthAccount === index}
-                    onClick={() => chooseFreeWealthAccount(index)}>
-                    <i style={{ background: ACCOUNT_COLORS[index] }} />{account.name || `Rekening ${index + 1}`}
+          <div className="free-wealth-input-panel" aria-label={isPrimary ? "Invoer Vrij Vermogen" : isNextGeneration ? "Invoer Next Generation" : "Invoer Pensioen vermogen"} key={hasAccountTabs ? panelAccount.id : "pension"}>
+              {hasAccountTabs && <>
+              <div className="free-wealth-account-tabs" role="group" aria-label={isNextGeneration ? "Next Generation rekeningen" : "Vrij Vermogen rekeningen"}>
+                {panelAccounts.map((account, index) => (
+                  <button key={account.id} type="button" aria-pressed={panelActiveAccount === index}
+                    onClick={() => choosePanelAccount(index)}>
+                    <i style={{ background: panelColors[index] }} />{account.name || `Rekening ${index + 1}`}
                   </button>
                 ))}
-                {freeWealthAccounts.length < 2 && <button type="button" onClick={addFreeWealthAccount}>+ Rekening</button>}
+                {panelAccounts.length < 2 && <button type="button" onClick={addPanelAccount}>+ Rekening</button>}
               </div>
               <label className="free-wealth-account-name">
                 Naam rekening
-                <input aria-label="Naam rekening" maxLength={30} value={currentFreeWealthAccount.name}
+                <input aria-label="Naam rekening" maxLength={30} value={panelAccount.name}
                   onChange={(event) => {
                     const name = event.target.value;
-                    setFreeWealthAccounts((accounts) => accounts.map((account, index) =>
-                      index === activeFreeWealthAccount ? { ...account, name } : account));
+                    setPanelAccounts((accounts) => accounts.map((account, index) =>
+                      index === panelActiveAccount ? { ...account, name } : account));
                   }}
                   onBlur={() => {
-                    if (!currentFreeWealthAccount.name.trim()) {
-                      setFreeWealthAccounts((accounts) => accounts.map((account, index) =>
-                        index === activeFreeWealthAccount ? { ...account, name: `Rekening ${index + 1}` } : account));
+                    if (!panelAccount.name.trim()) {
+                      setPanelAccounts((accounts) => accounts.map((account, index) =>
+                        index === panelActiveAccount ? { ...account, name: `Rekening ${index + 1}` } : account));
                     }
                   }} />
               </label>
@@ -3228,10 +3097,11 @@ const InvestmentCalculator = () => {
                 </div>
                 <div className="free-wealth-input-row free-wealth-start-row">
                   <label>Startleeftijd</label>
-                  <FreeWealthNumberInput className="free-wealth-short-input" aria-label="Startleeftijd" min={18} max={50} value={startAge} onChange={setStartAge} />
+                  <FreeWealthNumberInput className="free-wealth-short-input" aria-label={isNextGeneration ? "Startleeftijd kind" : "Startleeftijd"} min={isNextGeneration ? 0 : 18} max={isNextGeneration ? 17 : 50} value={startAge} onChange={setStartAge} />
                   <span className="free-wealth-input-unit">jaar</span>
                   <output>{startAge} jaar</output>
                 </div>
+                {isNextGeneration && <p className="next-generation-age-note">Leeftijd van het kind. De levensloop volgt de leeftijd van de sporter.</p>}
               </section>
 
               <section className="free-wealth-input-section">
@@ -3307,7 +3177,7 @@ const InvestmentCalculator = () => {
                 <label className="free-wealth-checkbox"><input type="checkbox" checked={startDepositsInYear2} onChange={(e) => setStartDepositsInYear2(e.target.checked)} />Start maandinleg vanaf jaar 2</label>
                 <div className="free-wealth-original-horizon">
                   <div><label>Beleggingshorizon</label><span>{investmentHorizon} jaar</span></div>
-                  <input type="range" min="1" max="50" step="1" value={investmentHorizon} onChange={(e) => setInvestmentHorizon(Number(e.target.value))} style={{ background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${((investmentHorizon - 1) / 49) * 100}%, #E5E7EB ${((investmentHorizon - 1) / 49) * 100}%, #E5E7EB 100%)` }} />
+                  <input aria-label="Beleggingshorizon" type="range" min="1" max="50" step="1" value={investmentHorizon} onChange={(e) => setInvestmentHorizon(Number(e.target.value))} style={{ background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${((investmentHorizon - 1) / 49) * 100}%, #E5E7EB ${((investmentHorizon - 1) / 49) * 100}%, #E5E7EB 100%)` }} />
                   <div className="free-wealth-slider-limits"><span>1 jaar</span><span>50 jaar</span></div>
                 </div>
                 <div className="free-wealth-original-portfolio">
@@ -3316,1189 +3186,6 @@ const InvestmentCalculator = () => {
                 </div>
               </div>
             </div>
-          )}
-          {isNextGeneration && <>
-          {/* Start Amount */}
-          <div style={{ marginBottom: "32px" }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "16px"
-              }}
-            >
-              <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>
-                Startbedrag
-              </label>
-              <span style={{ fontSize: "20px", fontWeight: "bold" }}>
-                {formatCurrency(startAmount)}
-              </span>
-            </div>
-            <div style={{ position: "relative" }}>
-              <input
-                type="range"
-                min="0"
-                max={startAmountMax}
-                step={isNextGeneration ? 100 : 1000}
-                value={startAmount}
-                onChange={(e) => setStartAmount(Number(e.target.value))}
-                style={{
-                  width: "100%",
-                  height: "8px",
-                  borderRadius: "4px",
-                  background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${startAmountFill}%, #E5E7EB ${startAmountFill}%, #E5E7EB 100%)`,
-                  outline: "none",
-                  appearance: "none",
-                  cursor: "pointer"
-                }}
-              />
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "14px",
-                  color: "#6B7280",
-                  marginTop: "8px"
-                }}
-              >
-                <span>€0</span>
-                <span>{isNextGeneration ? "€6.500" : "€1.000.000"}</span>
-              </div>
-              <div style={{ marginTop: "10px", display: "flex", alignItems: "center", gap: "8px" }}>
-                <span style={{ fontSize: "14px", color: "#6B7280" }}>Exact:</span>
-                <span style={{ fontSize: "14px", color: "#111827" }}>€</span>
-                <input
-                  type="number"
-                  min="0"
-                  max={startAmountMax}
-                  step="1"
-                  value={startAmount}
-                  onChange={(e) => setStartAmount(clampEuro(e.target.value, 0, startAmountMax))}
-                  style={{
-                    width: "120px",
-                    padding: "6px 8px",
-                    border: "1px solid #D2BB5D",
-                    borderRadius: "6px",
-                    fontSize: "14px",
-                    outline: "none",
-                    backgroundColor: "#fff"
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Start Age */}
-          <div style={{ marginBottom: "32px" }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "16px"
-              }}
-            >
-              <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>Startleeftijd</label>
-              <span style={{ fontSize: "20px", fontWeight: "bold" }}>{startAge} jaar</span>
-            </div>
-            <div style={{ position: "relative" }}>
-              <input
-                type="range"
-                min="18"
-                max="50"
-                step="1"
-                value={startAge}
-                onChange={(e) => setStartAge(Number(e.target.value))}
-                style={{
-                  width: "100%",
-                  height: "8px",
-                  borderRadius: "4px",
-                  background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${((startAge - 18) / 32) * 100}%, #E5E7EB ${((startAge - 18) / 32) * 100}%, #E5E7EB 100%)`,
-                  outline: "none",
-                  appearance: "none",
-                  cursor: "pointer"
-                }}
-              />
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "14px",
-                  color: "#6B7280",
-                  marginTop: "8px"
-                }}
-              >
-                <span>18</span>
-                <span>50</span>
-              </div>
-            </div>
-          </div>
-
-          {isNextGeneration && (
-            <div style={{ marginBottom: "32px" }}>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "16px"
-                }}
-              >
-                <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>Leeftijd kind</label>
-                <span style={{ fontSize: "20px", fontWeight: "bold" }}>{childAge} jaar</span>
-              </div>
-              <div style={{ position: "relative" }}>
-                <input
-                  type="range"
-                  min="1"
-                  max="15"
-                  step="1"
-                  value={childAge}
-                  onChange={(e) => setChildAge(Number(e.target.value))}
-                  style={{
-                    width: "100%",
-                    height: "8px",
-                    borderRadius: "4px",
-                    background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${((childAge - 1) / 14) * 100}%, #E5E7EB ${((childAge - 1) / 14) * 100}%, #E5E7EB 100%)`,
-                    outline: "none",
-                    appearance: "none",
-                    cursor: "pointer"
-                  }}
-                />
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    fontSize: "14px",
-                    color: "#6B7280",
-                    marginTop: "8px"
-                  }}
-                >
-                  <span>1 jaar</span>
-                  <span>15 jaar</span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Monthly Deposit - Phase 1 */}
-          {!isNextGeneration && <div style={{ marginBottom: "32px" }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "16px"
-              }}
-            >
-              <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>
-                Inleg p/m fase 1
-              </label>
-              <span style={{ fontSize: "20px", fontWeight: "bold" }}>
-                {formatCurrency(phase1MonthlyDeposit)}
-              </span>
-            </div>
-            <div style={{ position: "relative" }}>
-              <input
-                type="range"
-                min="0"
-                max={MAX_MONTHLY_DEPOSIT}
-                step="100"
-                value={phase1MonthlyDeposit}
-                onChange={(e) => setPhase1MonthlyDeposit(Number(e.target.value))}
-                style={{
-                  width: "100%",
-                  height: "8px",
-                  borderRadius: "4px",
-                  background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${(phase1MonthlyDeposit / MAX_MONTHLY_DEPOSIT) * 100}%, #E5E7EB ${(phase1MonthlyDeposit / MAX_MONTHLY_DEPOSIT) * 100}%, #E5E7EB 100%)`,
-                  outline: "none",
-                  appearance: "none",
-                  cursor: "pointer"
-                }}
-              />
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "14px",
-                  color: "#6B7280",
-                  marginTop: "8px"
-                }}
-              >
-                <span>€0</span>
-                <span>{formatCurrency(MAX_MONTHLY_DEPOSIT)}</span>
-              </div>
-              <div style={{ marginTop: "10px", display: "flex", alignItems: "center", gap: "8px" }}>
-                <span style={{ fontSize: "14px", color: "#6B7280" }}>Exact p/m:</span>
-                <span style={{ fontSize: "14px", color: "#111827" }}>€</span>
-                <input
-                  type="number"
-                  min="0"
-                  max={MAX_MONTHLY_DEPOSIT}
-                  step="1"
-                  value={phase1MonthlyDeposit}
-                  onChange={(e) => setPhase1MonthlyDeposit(clampEuro(e.target.value))}
-                  style={{
-                    width: "120px",
-                    padding: "6px 8px",
-                    border: "1px solid #D2BB5D",
-                    borderRadius: "6px",
-                    fontSize: "14px",
-                    outline: "none",
-                    backgroundColor: "#fff"
-                  }}
-                />
-              </div>
-            </div>
-          </div>}
-
-          {!isNextGeneration && (
-          <>
-          <div
-            role="button"
-            tabIndex={0}
-            aria-expanded={isCalculatorExpanded}
-            onClick={() => setIsCalculatorExpanded((prev) => !prev)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setIsCalculatorExpanded((prev) => !prev);
-              }
-            }}
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: "12px",
-              cursor: "pointer",
-              userSelect: "none",
-              border: "1px solid #d8d2bf",
-              borderRadius: "8px",
-              padding: "10px 12px",
-              backgroundColor: "#fbf9f1"
-            }}
-          >
-            <span style={{ fontSize: "18px", fontWeight: "600", color: "#111827" }}>Fase 1 tot jaar</span>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <span style={{ fontSize: "18px", fontWeight: "700" }}>{phase1Years} jaar</span>
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  width: "28px",
-                  height: "28px",
-                  borderRadius: "999px",
-                  border: "1px solid #d8d2bf",
-                  backgroundColor: "#ffffff",
-                  transform: isCalculatorExpanded ? "rotate(180deg)" : "rotate(0deg)",
-                  transition: "transform 200ms ease"
-                }}
-              >
-                <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true">
-                  <path d="M1 1l5 5 5-5" fill="none" stroke="#111827" strokeWidth="1.7" strokeLinecap="round" />
-                </svg>
-              </span>
-            </div>
-          </div>
-
-          {/* Phase 1 End Year */}
-          <div style={{ marginBottom: "32px" }}>
-            <div style={{ position: "relative" }}>
-              <input
-                type="range"
-                min="0"
-                max={investmentHorizon}
-                step="1"
-                value={phase1Years}
-                onChange={(e) => setPhase1Years(Number(e.target.value))}
-                style={{
-                  width: "100%",
-                  height: "8px",
-                  borderRadius: "4px",
-                  background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${investmentHorizon === 0 ? 0 : (phase1Years / investmentHorizon) * 100}%, #E5E7EB ${investmentHorizon === 0 ? 0 : (phase1Years / investmentHorizon) * 100}%, #E5E7EB 100%)`,
-                  outline: "none",
-                  appearance: "none",
-                  cursor: "pointer"
-                }}
-              />
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "14px",
-                  color: "#6B7280",
-                  marginTop: "8px"
-                }}
-              >
-                <span>0 jaar</span>
-                <span>{investmentHorizon} jaar</span>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateRows: isCalculatorExpanded ? "1fr" : "0fr", transition: "grid-template-rows 320ms ease" }}>
-            <div
-              style={{
-                overflow: "hidden",
-                opacity: isCalculatorExpanded ? 1 : 0,
-                transition: "opacity 200ms ease",
-                pointerEvents: isCalculatorExpanded ? "auto" : "none"
-              }}
-            >
-            {/* Monthly Deposit - Phase 2 */}
-            <div style={{ marginBottom: "32px" }}>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "16px"
-                }}
-              >
-                <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>
-                  Inleg p/m fase 2
-                </label>
-                <span style={{ fontSize: "20px", fontWeight: "bold" }}>
-                  {formatCurrency(phase2MonthlyDeposit)}
-                </span>
-              </div>
-              <div style={{ position: "relative" }}>
-                <input
-                  type="range"
-                  min="0"
-                  max={MAX_MONTHLY_DEPOSIT}
-                  step="100"
-                  value={phase2MonthlyDeposit}
-                  onChange={(e) => setPhase2MonthlyDeposit(Number(e.target.value))}
-                  style={{
-                    width: "100%",
-                    height: "8px",
-                    borderRadius: "4px",
-                    background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${(phase2MonthlyDeposit / MAX_MONTHLY_DEPOSIT) * 100}%, #E5E7EB ${(phase2MonthlyDeposit / MAX_MONTHLY_DEPOSIT) * 100}%, #E5E7EB 100%)`,
-                    outline: "none",
-                    appearance: "none",
-                    cursor: "pointer"
-                  }}
-                />
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    fontSize: "14px",
-                    color: "#6B7280",
-                    marginTop: "8px"
-                  }}
-                >
-                  <span>€0</span>
-                  <span>{formatCurrency(MAX_MONTHLY_DEPOSIT)}</span>
-                </div>
-                <div style={{ marginTop: "10px", display: "flex", alignItems: "center", gap: "8px" }}>
-                  <span style={{ fontSize: "14px", color: "#6B7280" }}>Exact p/m:</span>
-                  <span style={{ fontSize: "14px", color: "#111827" }}>€</span>
-                  <input
-                    type="number"
-                    min="0"
-                    max={MAX_MONTHLY_DEPOSIT}
-                    step="1"
-                    value={phase2MonthlyDeposit}
-                    onChange={(e) => setPhase2MonthlyDeposit(clampEuro(e.target.value))}
-                    style={{
-                      width: "120px",
-                      padding: "6px 8px",
-                      border: "1px solid #D2BB5D",
-                      borderRadius: "6px",
-                      fontSize: "14px",
-                      outline: "none",
-                      backgroundColor: "#fff"
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-          {/* Phase 2 End Year */}
-          <div style={{ marginBottom: "32px" }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "16px"
-              }}
-            >
-              <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>
-                Fase 2 tot jaar
-              </label>
-              <span style={{ fontSize: "20px", fontWeight: "bold" }}>
-                {phase2EndYear} jaar
-              </span>
-            </div>
-            <div style={{ position: "relative" }}>
-              <input
-                type="range"
-                min={phase2MinYear}
-                max={investmentHorizon}
-                step="1"
-                value={phase2EndYear}
-                onChange={(e) => setPhase2EndYear(Number(e.target.value))}
-                style={{
-                  width: "100%",
-                  height: "8px",
-                  borderRadius: "4px",
-                  background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${phase2FillPercentage}%, #E5E7EB ${phase2FillPercentage}%, #E5E7EB 100%)`,
-                  outline: "none",
-                  appearance: "none",
-                  cursor: "pointer"
-                }}
-              />
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "14px",
-                  color: "#6B7280",
-                  marginTop: "8px"
-                }}
-              >
-                <span>{phase2MinYear} jaar</span>
-                <span>{investmentHorizon} jaar</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Monthly Deposit - Phase 3 */}
-          <div style={{ marginBottom: "32px" }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "16px"
-              }}
-            >
-              <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>
-                Inleg p/m fase 3
-              </label>
-              <span style={{ fontSize: "20px", fontWeight: "bold" }}>
-                {formatCurrency(phase3MonthlyDeposit)}
-              </span>
-            </div>
-            <div style={{ position: "relative" }}>
-              <input
-                type="range"
-                min="0"
-                max={MAX_MONTHLY_DEPOSIT}
-                step="100"
-                value={phase3MonthlyDeposit}
-                onChange={(e) => setPhase3MonthlyDeposit(Number(e.target.value))}
-                style={{
-                  width: "100%",
-                  height: "8px",
-                  borderRadius: "4px",
-                  background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${(phase3MonthlyDeposit / MAX_MONTHLY_DEPOSIT) * 100}%, #E5E7EB ${(phase3MonthlyDeposit / MAX_MONTHLY_DEPOSIT) * 100}%, #E5E7EB 100%)`,
-                  outline: "none",
-                  appearance: "none",
-                  cursor: "pointer"
-                }}
-              />
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "14px",
-                  color: "#6B7280",
-                  marginTop: "8px"
-                }}
-              >
-                <span>€0</span>
-                <span>{formatCurrency(MAX_MONTHLY_DEPOSIT)}</span>
-              </div>
-              <div style={{ marginTop: "10px", display: "flex", alignItems: "center", gap: "8px" }}>
-                <span style={{ fontSize: "14px", color: "#6B7280" }}>Exact p/m:</span>
-                <span style={{ fontSize: "14px", color: "#111827" }}>€</span>
-                <input
-                  type="number"
-                  min="0"
-                  max={MAX_MONTHLY_DEPOSIT}
-                  step="1"
-                  value={phase3MonthlyDeposit}
-                  onChange={(e) => setPhase3MonthlyDeposit(clampEuro(e.target.value))}
-                  style={{
-                    width: "120px",
-                    padding: "6px 8px",
-                    border: "1px solid #D2BB5D",
-                    borderRadius: "6px",
-                    fontSize: "14px",
-                    outline: "none",
-                    backgroundColor: "#fff"
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Phase 3 End Year */}
-          <div style={{ marginBottom: "32px" }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "16px"
-              }}
-            >
-              <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>
-                Fase 3 tot jaar
-              </label>
-              <span style={{ fontSize: "20px", fontWeight: "bold" }}>
-                {phase3EndYear} jaar
-              </span>
-            </div>
-            <div style={{ position: "relative" }}>
-              <input
-                type="range"
-                min={phase3MinYear}
-                max={investmentHorizon}
-                step="1"
-                value={phase3EndYear}
-                onChange={(e) => setPhase3EndYear(Number(e.target.value))}
-                style={{
-                  width: "100%",
-                  height: "8px",
-                  borderRadius: "4px",
-                  background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${phase3FillPercentage}%, #E5E7EB ${phase3FillPercentage}%, #E5E7EB 100%)`,
-                  outline: "none",
-                  appearance: "none",
-                  cursor: "pointer"
-                }}
-              />
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "14px",
-                  color: "#6B7280",
-                  marginTop: "8px"
-                }}
-              >
-                <span>{phase3MinYear} jaar</span>
-                <span>{investmentHorizon} jaar</span>
-              </div>
-            </div>
-          </div>
-
-          {isPrimary && (
-            <>
-              {/* Monthly Deposit - Phase 4 */}
-              <div style={{ marginBottom: "32px" }}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: "16px"
-                  }}
-                >
-                  <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>
-                    Inleg p/m fase 4
-                  </label>
-                  <span style={{ fontSize: "20px", fontWeight: "bold" }}>
-                    {formatCurrency(phase4MonthlyDeposit)}
-                  </span>
-                </div>
-                <div style={{ position: "relative" }}>
-                  <input
-                    type="range"
-                    min="0"
-                    max={MAX_MONTHLY_DEPOSIT}
-                    step="100"
-                    value={phase4MonthlyDeposit}
-                    onChange={(e) => setPhase4MonthlyDeposit(Number(e.target.value))}
-                    style={{
-                      width: "100%",
-                      height: "8px",
-                      borderRadius: "4px",
-                      background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${(phase4MonthlyDeposit / MAX_MONTHLY_DEPOSIT) * 100}%, #E5E7EB ${(phase4MonthlyDeposit / MAX_MONTHLY_DEPOSIT) * 100}%, #E5E7EB 100%)`,
-                      outline: "none",
-                      appearance: "none",
-                      cursor: "pointer"
-                    }}
-                  />
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      fontSize: "14px",
-                      color: "#6B7280",
-                      marginTop: "8px"
-                    }}
-                  >
-                    <span>€0</span>
-                    <span>{formatCurrency(MAX_MONTHLY_DEPOSIT)}</span>
-                  </div>
-                  <div style={{ marginTop: "10px", display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ fontSize: "14px", color: "#6B7280" }}>Exact p/m:</span>
-                    <span style={{ fontSize: "14px", color: "#111827" }}>€</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max={MAX_MONTHLY_DEPOSIT}
-                      step="1"
-                      value={phase4MonthlyDeposit}
-                      onChange={(e) => setPhase4MonthlyDeposit(clampEuro(e.target.value))}
-                      style={{
-                        width: "120px",
-                        padding: "6px 8px",
-                        border: "1px solid #D2BB5D",
-                        borderRadius: "6px",
-                        fontSize: "14px",
-                        outline: "none",
-                        backgroundColor: "#fff"
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Phase 4 End Year */}
-              <div style={{ marginBottom: "32px" }}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: "16px"
-                  }}
-                >
-                  <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>
-                    Fase 4 tot jaar
-                  </label>
-                  <span style={{ fontSize: "20px", fontWeight: "bold" }}>
-                    {phase4EndYear} jaar
-                  </span>
-                </div>
-                <div style={{ position: "relative" }}>
-                  <input
-                    type="range"
-                    min={phase4MinYear}
-                    max={investmentHorizon}
-                    step="1"
-                    value={phase4EndYear}
-                    onChange={(e) => setPhase4EndYear(Number(e.target.value))}
-                    style={{
-                      width: "100%",
-                      height: "8px",
-                      borderRadius: "4px",
-                      background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${phase4FillPercentage}%, #E5E7EB ${phase4FillPercentage}%, #E5E7EB 100%)`,
-                      outline: "none",
-                      appearance: "none",
-                      cursor: "pointer"
-                    }}
-                  />
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      fontSize: "14px",
-                      color: "#6B7280",
-                      marginTop: "8px"
-                    }}
-                  >
-                    <span>{phase4MinYear} jaar</span>
-                    <span>{investmentHorizon} jaar</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Monthly Deposit - Phase 5 */}
-              <div style={{ marginBottom: "32px" }}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: "16px"
-                  }}
-                >
-                  <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>
-                    Inleg p/m fase 5
-                  </label>
-                  <span style={{ fontSize: "20px", fontWeight: "bold" }}>
-                    {formatCurrency(phase5MonthlyDeposit)}
-                  </span>
-                </div>
-                <div style={{ position: "relative" }}>
-                  <input
-                    type="range"
-                    min="0"
-                    max={MAX_MONTHLY_DEPOSIT}
-                    step="100"
-                    value={phase5MonthlyDeposit}
-                    onChange={(e) => setPhase5MonthlyDeposit(Number(e.target.value))}
-                    style={{
-                      width: "100%",
-                      height: "8px",
-                      borderRadius: "4px",
-                      background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${(phase5MonthlyDeposit / MAX_MONTHLY_DEPOSIT) * 100}%, #E5E7EB ${(phase5MonthlyDeposit / MAX_MONTHLY_DEPOSIT) * 100}%, #E5E7EB 100%)`,
-                      outline: "none",
-                      appearance: "none",
-                      cursor: "pointer"
-                    }}
-                  />
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      fontSize: "14px",
-                      color: "#6B7280",
-                      marginTop: "8px"
-                    }}
-                  >
-                    <span>€0</span>
-                    <span>{formatCurrency(MAX_MONTHLY_DEPOSIT)}</span>
-                  </div>
-                  <div style={{ marginTop: "10px", display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ fontSize: "14px", color: "#6B7280" }}>Exact p/m:</span>
-                    <span style={{ fontSize: "14px", color: "#111827" }}>€</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max={MAX_MONTHLY_DEPOSIT}
-                      step="1"
-                      value={phase5MonthlyDeposit}
-                      onChange={(e) => setPhase5MonthlyDeposit(clampEuro(e.target.value))}
-                      style={{
-                        width: "120px",
-                        padding: "6px 8px",
-                        border: "1px solid #D2BB5D",
-                        borderRadius: "6px",
-                        fontSize: "14px",
-                        outline: "none",
-                        backgroundColor: "#fff"
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Phase 5 End Year */}
-              <div style={{ marginBottom: "32px" }}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: "16px"
-                  }}
-                >
-                  <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>
-                    Fase 5 tot jaar
-                  </label>
-                  <span style={{ fontSize: "20px", fontWeight: "bold" }}>
-                    {phase5EndYear} jaar
-                  </span>
-                </div>
-                <div style={{ position: "relative" }}>
-                  <input
-                    type="range"
-                    min={phase5MinYear}
-                    max={investmentHorizon}
-                    step="1"
-                    value={phase5EndYear}
-                    onChange={(e) => setPhase5EndYear(Number(e.target.value))}
-                    style={{
-                      width: "100%",
-                      height: "8px",
-                      borderRadius: "4px",
-                      background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${phase5FillPercentage}%, #E5E7EB ${phase5FillPercentage}%, #E5E7EB 100%)`,
-                      outline: "none",
-                      appearance: "none",
-                      cursor: "pointer"
-                    }}
-                  />
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      fontSize: "14px",
-                      color: "#6B7280",
-                      marginTop: "8px"
-                    }}
-                  >
-                    <span>{phase5MinYear} jaar</span>
-                    <span>{investmentHorizon} jaar</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Monthly Deposit - Phase 6 */}
-              <div style={{ marginBottom: "32px" }}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: "16px"
-                  }}
-                >
-                  <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>
-                    Inleg p/m fase 6
-                  </label>
-                  <span style={{ fontSize: "20px", fontWeight: "bold" }}>
-                    {formatCurrency(phase6MonthlyDeposit)}
-                  </span>
-                </div>
-                <div style={{ position: "relative" }}>
-                  <input
-                    type="range"
-                    min="0"
-                    max={MAX_MONTHLY_DEPOSIT}
-                    step="100"
-                    value={phase6MonthlyDeposit}
-                    onChange={(e) => setPhase6MonthlyDeposit(Number(e.target.value))}
-                    style={{
-                      width: "100%",
-                      height: "8px",
-                      borderRadius: "4px",
-                      background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${(phase6MonthlyDeposit / MAX_MONTHLY_DEPOSIT) * 100}%, #E5E7EB ${(phase6MonthlyDeposit / MAX_MONTHLY_DEPOSIT) * 100}%, #E5E7EB 100%)`,
-                      outline: "none",
-                      appearance: "none",
-                      cursor: "pointer"
-                    }}
-                  />
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      fontSize: "14px",
-                      color: "#6B7280",
-                      marginTop: "8px"
-                    }}
-                  >
-                    <span>€0</span>
-                    <span>{formatCurrency(MAX_MONTHLY_DEPOSIT)}</span>
-                  </div>
-                  <div style={{ marginTop: "10px", display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ fontSize: "14px", color: "#6B7280" }}>Exact p/m:</span>
-                    <span style={{ fontSize: "14px", color: "#111827" }}>€</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max={MAX_MONTHLY_DEPOSIT}
-                      step="1"
-                      value={phase6MonthlyDeposit}
-                      onChange={(e) => setPhase6MonthlyDeposit(clampEuro(e.target.value))}
-                      style={{
-                        width: "120px",
-                        padding: "6px 8px",
-                        border: "1px solid #D2BB5D",
-                        borderRadius: "6px",
-                        fontSize: "14px",
-                        outline: "none",
-                        backgroundColor: "#fff"
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Phase 6 End Year */}
-              <div style={{ marginBottom: "32px" }}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: "16px"
-                  }}
-                >
-                  <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>
-                    Fase 6 tot jaar
-                  </label>
-                  <span style={{ fontSize: "20px", fontWeight: "bold" }}>
-                    {phase6EndYear} jaar
-                  </span>
-                </div>
-                <div style={{ position: "relative" }}>
-                  <input
-                    type="range"
-                    min={phase6MinYear}
-                    max={investmentHorizon}
-                    step="1"
-                    value={phase6EndYear}
-                    onChange={(e) => setPhase6EndYear(Number(e.target.value))}
-                    style={{
-                      width: "100%",
-                      height: "8px",
-                      borderRadius: "4px",
-                      background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${phase6FillPercentage}%, #E5E7EB ${phase6FillPercentage}%, #E5E7EB 100%)`,
-                      outline: "none",
-                      appearance: "none",
-                      cursor: "pointer"
-                    }}
-                  />
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      fontSize: "14px",
-                      color: "#6B7280",
-                      marginTop: "8px"
-                    }}
-                  >
-                    <span>{phase6MinYear} jaar</span>
-                    <span>{investmentHorizon} jaar</span>
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
-          </div>
-
-          </div>
-          </>
-          )}
-
-          {/* Investment Horizon */}
-          <div style={{ marginBottom: "32px" }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "16px"
-              }}
-            >
-              <label style={{ fontSize: "18px", fontWeight: "500", color: "#111827" }}>
-                {isNextGeneration ? "Looptijd tot 18 jaar" : "Beleggingshorizon"}
-              </label>
-              <span style={{ fontSize: "20px", fontWeight: "bold" }}>
-                {investmentHorizon} jaar
-              </span>
-            </div>
-            <div style={{ position: "relative" }}>
-              <input
-                type="range"
-                min="1"
-                max="50"
-                step="1"
-                value={investmentHorizon}
-                onChange={(e) => {
-                  if (!isNextGeneration) {
-                    setInvestmentHorizon(Number(e.target.value));
-                  }
-                }}
-                disabled={isNextGeneration}
-                style={{
-                  width: "100%",
-                  height: "8px",
-                  borderRadius: "4px",
-                  background: `linear-gradient(to right, #D2BB5D 0%, #D2BB5D ${((investmentHorizon - 1) / 49) * 100}%, #E5E7EB ${((investmentHorizon - 1) / 49) * 100}%, #E5E7EB 100%)`,
-                  outline: "none",
-                  appearance: "none",
-                  cursor: isNextGeneration ? "not-allowed" : "pointer",
-                  opacity: isNextGeneration ? 0.75 : 1
-                }}
-              />
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "14px",
-                  color: "#6B7280",
-                  marginTop: "8px"
-                }}
-              >
-                <span>{isNextGeneration ? `${childAge} jaar` : "1 jaar"}</span>
-                <span>{isNextGeneration ? "18 jaar" : "50 jaar"}</span>
-              </div>
-            </div>
-          </div>
-
-          {!isNextGeneration && <div style={{ marginBottom: "24px" }}>
-            <label
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                fontSize: "16px",
-                fontWeight: "500",
-                color: "#111827",
-                cursor: "pointer"
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={startDepositsInYear2}
-                onChange={(e) => setStartDepositsInYear2(e.target.checked)}
-                style={{ width: "16px", height: "16px", accentColor: "#D2BB5D", cursor: "pointer" }}
-              />
-              Start maandinleg vanaf jaar 2 (jaar 1 zonder inleg)
-            </label>
-          </div>}
-
-          {/* One-time extra deposit */}
-          {!isNextGeneration && <div style={{ marginBottom: "28px", padding: "12px", border: "1px solid #D2BB5D", borderRadius: "8px" }}>
-            <div
-              role="button"
-              tabIndex={0}
-              aria-expanded={isOneTimeExtrasExpanded}
-              onClick={() => setIsOneTimeExtrasExpanded((prev) => !prev)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setIsOneTimeExtrasExpanded((prev) => !prev);
-                }
-              }}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                cursor: "pointer",
-                userSelect: "none",
-                marginBottom: "12px"
-              }}
-            >
-              <div style={{ fontSize: "16px", fontWeight: "600", color: "#111827" }}>
-                Eenmalige extra inleg
-              </div>
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  width: "24px",
-                  height: "24px",
-                  borderRadius: "999px",
-                  border: "1px solid #d8d2bf",
-                  backgroundColor: "#ffffff",
-                  transform: isOneTimeExtrasExpanded ? "rotate(180deg)" : "rotate(0deg)",
-                  transition: "transform 200ms ease"
-                }}
-              >
-                <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true">
-                  <path d="M1 1l5 5 5-5" fill="none" stroke="#111827" strokeWidth="1.7" strokeLinecap="round" />
-                </svg>
-              </span>
-            </div>
-            {oneTimeExtras.map((entry, index) => {
-              if (!isOneTimeExtrasExpanded && index > 0) {
-                return null;
-              }
-              return (
-                <div key={`extra-${index}`} style={{ marginBottom: index === oneTimeExtras.length - 1 ? 0 : "14px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
-                    <span style={{ fontSize: "14px", color: "#6B7280", minWidth: "74px" }}>Bedrag {index + 1}</span>
-                    <span style={{ fontSize: "14px", color: "#111827" }}>€</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max="5000000"
-                      step="1"
-                      value={entry.amount}
-                      onChange={(e) => updateOneTimeExtra(index, "amount", e.target.value)}
-                      style={{
-                        flex: 1,
-                        padding: "6px 8px",
-                        border: "1px solid #D2BB5D",
-                        borderRadius: "6px",
-                        fontSize: "14px",
-                        outline: "none",
-                        backgroundColor: "#fff",
-                        boxSizing: "border-box"
-                      }}
-                    />
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", columnGap: "16px" }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: "14px", color: "#6B7280", marginBottom: "6px" }}>
-                        Bedrag {index + 1} - Jaar
-                      </div>
-                      <input
-                        type="number"
-                        min="1"
-                        max={investmentHorizon}
-                        step="1"
-                        value={entry.year}
-                        onChange={(e) => updateOneTimeExtra(index, "year", e.target.value)}
-                        style={{
-                          width: "100%",
-                          padding: "6px 8px",
-                          border: "1px solid #D2BB5D",
-                          borderRadius: "6px",
-                          fontSize: "14px",
-                          outline: "none",
-                          backgroundColor: "#fff",
-                          boxSizing: "border-box"
-                        }}
-                      />
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: "14px", color: "#6B7280", marginBottom: "6px" }}>
-                        Bedrag {index + 1} - Maand
-                      </div>
-                      <input
-                        type="number"
-                        min="1"
-                        max="12"
-                        step="1"
-                        value={entry.month}
-                        onChange={(e) => updateOneTimeExtra(index, "month", e.target.value)}
-                        style={{
-                          width: "100%",
-                          padding: "6px 8px",
-                          border: "1px solid #D2BB5D",
-                          borderRadius: "6px",
-                          fontSize: "14px",
-                          outline: "none",
-                          backgroundColor: "#fff",
-                          boxSizing: "border-box"
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>}
-
-          {/* Profile */}
-          <div style={{ marginBottom: "32px" }}>
-            <label
-              style={{
-                fontSize: "18px",
-                fontWeight: "500",
-                color: "#111827",
-                display: "block",
-                marginBottom: "16px",
-                textAlign: "center"
-              }}
-            >
-              Portefeuille
-            </label>
-            <select
-              value={profile}
-              onChange={(e) => setProfile(e.target.value)}
-              style={{
-                width: "100%",
-                padding: "12px",
-                border: "1.4px solid #D2BB5D",
-                borderRadius: "8px",
-                fontSize: "18px",
-                outline: "none",
-                backgroundColor: "#E5E7EB",
-                textAlign: "center",
-                textAlignLast: "center"
-              }}
-            >
-              <option value="Behouden">Behouden</option>
-              <option value="Gedreven">Gedreven</option>
-              <option value="Ambitieus">Ambitieus</option>
-            </select>
-          </div>
-          </>}
         </div>
 
         {/* Right Panel - Results (60% on desktop) */}
@@ -4518,9 +3205,11 @@ const InvestmentCalculator = () => {
               height: "100%"
             }}
           >
-            {isPrimary && (
+            {hasAccountTabs && (
               <div className="free-wealth-chart-heading">
-                <p>{`${currentFreeWealthAccount.name} · ${profile} · tot ${startAge + investmentHorizon} jaar`}</p>
+                <p>{isNextGeneration
+                  ? `${panelAccount.name} · ${profile} · ${investmentHorizon} jaar · tot ${startAge + investmentHorizon} jaar`
+                  : `${panelAccount.name} · ${profile} · tot ${startAge + investmentHorizon} jaar`}</p>
               </div>
             )}
             <div style={{ height: "450px", position: "relative" }} ref={chartContainerRefCurrent}>
@@ -4953,6 +3642,7 @@ const InvestmentCalculator = () => {
                       focusedSeriesKey={activeScenarioBandKey}
                       focusedScenarioMode={activeScenarioFocusMode}
                       accountNames={freeWealthAccounts.map((account) => account.name)}
+                      nextGenerationNames={nextGenerationAccounts.map(account => account.name)}
                     />
                   }
                 />
@@ -5019,16 +3709,14 @@ const InvestmentCalculator = () => {
                     onMouseMove={() => setHoveredLifelineSeriesKey("pensioen")}
                   />
                 )}
-                {showLifelineNextGenLine && (
-                  <Line
-                    type="monotone"
-                    dataKey="nextgen"
-                    stroke="#ffa07a"
-                    strokeWidth={3}
-                    dot={false}
-                    onMouseMove={() => setHoveredLifelineSeriesKey("nextgen")}
-                  />
-                )}
+                {nextGenerationAccounts.map((account, index) => {
+                  const key = index === 0 ? "nextgen" : "nextgen2";
+                  return nextGenerationProjections[index].expected > 0 && (!isLifelineFocusMode || activeScenarioBandKey === key) && (
+                    <Line key={account.id} name={`Next Generation · ${account.name}`} type="monotone" dataKey={key}
+                      stroke={NEXT_GENERATION_COLORS[index]} strokeWidth={3} dot={false}
+                      onMouseMove={() => setHoveredLifelineSeriesKey(key)} />
+                  );
+                })}
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -5121,28 +3809,18 @@ const InvestmentCalculator = () => {
                 </button>
               );
             })}
-            {hasNextGeneration && (
-              <button
-                type="button"
-                onClick={() => setActiveScenarioBandKey((prev) => (prev === "nextgen" ? null : "nextgen"))}
-                style={{
-                  border: `1px solid ${subtleOverlayTextColor}`,
-                  color: subtleOverlayTextColor,
-                  backgroundColor: activeScenarioBandKey === "nextgen" ? "rgba(0,0,0,0.08)" : "transparent",
-                  borderRadius: "4px",
-                  padding: "3px 8px",
-                  fontSize: "11px",
-                  lineHeight: 1.2,
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px"
-                }}
-              >
-                <span style={{ width: "10px", height: "3px", backgroundColor: "#ffa07a", borderRadius: "2px" }} />
-                Next Generation Animo
-              </button>
-            )}
+            {nextGenerationAccounts.map((account, index) => {
+              const key = index === 0 ? "nextgen" : "nextgen2";
+              return nextGenerationProjections[index].expected > 0 && (
+                <button key={account.id} type="button" aria-pressed={activeScenarioBandKey === key}
+                  onClick={() => setActiveScenarioBandKey(previous => previous === key ? null : key)}
+                  style={{ border: "1px solid #c9c6ba", color: "#4b5563", background: activeScenarioBandKey === key ? "#e9e5d7" : "transparent",
+                    borderRadius: "4px", padding: "3px 8px", fontSize: "11px", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  <span style={{ width: "14px", borderTop: `3px solid ${NEXT_GENERATION_COLORS[index]}` }} />
+                  Next Generation · {account.name}
+                </button>
+              );
+            })}
             {hasPension && (
               <button
                 type="button"
@@ -5665,14 +4343,16 @@ const InvestmentCalculator = () => {
               <span style={{ width: "14px", height: "3px", backgroundColor: "#ffa07a", borderRadius: "2px" }} />
             </div>
             <div style={{ fontSize: "12px", color: "#6B7280" }}>Verwacht eindresultaat (netto)</div>
-            <div style={{ fontSize: "16px", fontWeight: 700, marginTop: "6px" }}>
-              {formatCurrency(nextGenerationExpectedEndResult)}
-            </div>
-            <div style={{ fontSize: "12px", color: "#6B7280", marginTop: "10px" }}>
-              Minderjarige rekening: tot 18 jaar
-            </div>
-            <div style={{ fontSize: "12px", color: "#6B7280", marginTop: "6px" }}>
-              o.b.v. jaarlijks belastingvrije schenking
+            <div className="free-wealth-card-breakdown">
+              {nextGenerationAccounts.map((account, index) => (
+                <div key={account.id}>
+                  <span><i style={{ background: NEXT_GENERATION_COLORS[index] }} />{account.name}
+                    <small>{account.profile} - {account.investmentHorizon} jaar</small>
+                    <small>Kind: {account.startAge} tot {account.startAge + account.investmentHorizon} jaar</small>
+                  </span>
+                  <strong>{formatCurrency(nextGenerationProjections[index].expected)}</strong>
+                </div>
+              ))}
             </div>
           </div>
 

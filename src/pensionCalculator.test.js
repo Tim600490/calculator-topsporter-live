@@ -77,13 +77,13 @@ test("shared extra removal preserves remaining moments and appends an unset entr
   assert.equal(visible, 5);
 });
 
-test("free wealth accepts start amounts up to 5 million without changing other calculator limits", () => {
+test("free wealth and Next Generation accept 5 million; pension keeps its own limit", () => {
   const declaration = source.match(/const startAmountMax = ([^;]+);/);
   assert.ok(declaration);
   const maximumFor = new Function("isPrimary", "isNextGeneration", `return ${declaration[1]};`);
   assert.equal(maximumFor(true, false), 5000000);
   assert.equal(maximumFor(false, false), 1000000);
-  assert.equal(maximumFor(false, true), 6500);
+  assert.equal(maximumFor(false, true), 5000000);
 
   const helpers = source.slice(source.indexOf("const MAX_MONTHLY_DEPOSIT ="), source.indexOf("const formatEuroInput ="));
   const { clampEuro, parseEuroInput } = new Function(`${helpers}\nreturn { clampEuro, parseEuroInput };`)();
