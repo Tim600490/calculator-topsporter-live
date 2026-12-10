@@ -18,6 +18,19 @@ const contributionBody = between("const pensionPeriodicContributionTotal = useMe
 const removePhaseBody = between("const removeFreeWealthPhase = (index) => {", "\n        };");
 const removeExtraBody = between("const removeFreeWealthExtra = (index) => {", "\n        };");
 
+test("pension has an independent account name and a heading with portfolio, duration and end age", () => {
+  assert.ok(source.includes('const [pensionAccountName, setPensionAccountName] = useState("Pensioen")'));
+  assert.ok(source.includes('aria-label="Naam rekening" maxLength={30} value={pensionAccountName}'));
+  assert.ok(source.includes('onChange={(event) => setPensionAccountName(event.target.value)}'));
+  assert.ok(source.includes('if (!pensionAccountName.trim()) setPensionAccountName("Pensioen")'));
+  const heading = between('<div className="free-wealth-chart-heading">', '</div>');
+  const renderHeading = new Function("pensionAccountName", "profile", "investmentHorizon", "startAge",
+    `return ${heading.match(/\? (`[^`]+`)/)[1]};`);
+  assert.equal(renderHeading("Later", "Ambitieus", 20, 28), "Later · Ambitieus · 20 jaar · tot 48 jaar");
+  assert.equal(renderHeading("Mijn pensioen", "Behouden", 13, 35), "Mijn pensioen · Behouden · 13 jaar · tot 48 jaar");
+  assert.ok(source.includes('const hasAccountTabs = isPrimary || isNextGeneration;'));
+});
+
 function calculatePension(account, annualReturn2) {
   const values = { startAmount2: account.startAmount, investmentHorizon2: account.investmentHorizon,
     startDepositsInYear22: account.startDepositsInYear2, annualReturn2, oneTimeExtras2: account.oneTimeExtras };

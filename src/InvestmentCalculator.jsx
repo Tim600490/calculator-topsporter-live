@@ -397,6 +397,7 @@ const InvestmentCalculator = () => {
   const [phase6EndYear, setPhase6EndYear] = bindAccountField("phase6EndYear");
   const [investmentHorizon, setInvestmentHorizon] = bindAccountField("investmentHorizon");
   const [startAge, setStartAge] = bindAccountField("startAge");
+  const [pensionAccountName, setPensionAccountName] = useState("Pensioen");
   const [startAmount2, setStartAmount2] = useState(0);
   const [phase1MonthlyDeposit2, setPhase1MonthlyDeposit2] = useState(0);
   const [phase1Years2, setPhase1Years2] = useState(0);
@@ -938,6 +939,7 @@ const InvestmentCalculator = () => {
     setFreeWealthSwitchToConservative(false);
     setFreeWealthConservativeFromYear(1);
 
+    setPensionAccountName("Pensioen");
     setStartAmount2(0);
     setStartAge2(18);
     setPhase1MonthlyDeposit2(0);
@@ -1015,6 +1017,7 @@ const InvestmentCalculator = () => {
     setFreeWealthSwitchToConservative(false);
     setFreeWealthConservativeFromYear(1);
 
+    setPensionAccountName("Pensioen");
     setStartAmount2(25000);
     setStartAge2(28);
     setPhase1MonthlyDeposit2(0);
@@ -3087,6 +3090,16 @@ const InvestmentCalculator = () => {
                   }} />
               </label>
               </>}
+              {!hasAccountTabs && (
+                <label className="free-wealth-account-name">
+                  Naam rekening
+                  <input aria-label="Naam rekening" maxLength={30} value={pensionAccountName}
+                    onChange={(event) => setPensionAccountName(event.target.value)}
+                    onBlur={() => {
+                      if (!pensionAccountName.trim()) setPensionAccountName("Pensioen");
+                    }} />
+                </label>
+              )}
               <section className="free-wealth-input-section">
                 <h3>Startpositie</h3>
                 <div className="free-wealth-input-row free-wealth-start-row">
@@ -3205,13 +3218,13 @@ const InvestmentCalculator = () => {
               height: "100%"
             }}
           >
-            {hasAccountTabs && (
               <div className="free-wealth-chart-heading">
-                <p>{isNextGeneration
+                <p>{!hasAccountTabs
+                  ? `${pensionAccountName} · ${profile} · ${investmentHorizon} jaar · tot ${startAge + investmentHorizon} jaar`
+                  : isNextGeneration
                   ? `${panelAccount.name} · ${profile} · ${investmentHorizon} jaar · tot ${startAge + investmentHorizon} jaar`
                   : `${panelAccount.name} · ${profile} · tot ${startAge + investmentHorizon} jaar`}</p>
               </div>
-            )}
             <div style={{ height: "450px", position: "relative" }} ref={chartContainerRefCurrent}>
               <div
                 style={{
