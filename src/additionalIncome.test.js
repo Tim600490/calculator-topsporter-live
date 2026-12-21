@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { additionalIncomeAtAge, isConfiguredIncome, mergeAdditionalIncome, incomeChartTotal, incomeAgeTicks, incomeTooltipRows, incomeTotalsByTaxSystem } from "./additionalIncome.js";
+import { additionalIncomeAtAge, isConfiguredIncome, mergeAdditionalIncome, incomeChartTotal, incomeAgeTicks, incomeTooltipRows, incomeTotalsByTaxSystem, incomeTaxSummary } from "./additionalIncome.js";
 
 const source = (patch = {}) => ({ id: "source-1", name: "Verhuur", monthlyAmount: 1300, taxBasis: "gross", fromAge: 30, toAge: "", ...patch });
 const baseRows = Array.from({ length: 61 }, (_, index) => ({ age: 28 + index, aow: index >= 40 ? 10000 : 0, cfk: 2000, vrij: 3000, pensioen: 4000 }));
@@ -115,6 +115,24 @@ test("two free accounts can belong to different boxes without counting combined 
   assert.equal(totals.find(row => row.taxSystem === "box3").gross,6000);
   assert.equal(totals.reduce((sum,row) => sum + row.gross + row.net,0),9000);
   assert.deepEqual(point,before);
+});
+
+test("summary orders Dutch boxes, Dutch subtotal, foreign income and grand total; net remains separate", () => {
+  const rows = [
+    {taxSystem:"box1",taxBasis:"gross",value:100},
+    {taxSystem:"box2",taxBasis:"gross",value:200},
+    {taxSystem:"box3",taxBasis:"net",value:300},
+    {taxSystem:"foreign",taxBasis:"gross",value:400},
+    {taxSystem:"foreign",taxBasis:"net",value:500}
+  ];
+  const summary = incomeTaxSummary(rows);
+  assert.deepEqual(summary.map(row => row.label),["Box 1","Box 2","Box 3","Totaal NL","Buiten NL","Totaal"]);
+  assert.equal(summary[3].gross,300);
+  assert.equal(summary[3].net,300);
+  assert.equal(summary[5].gross,700);
+  assert.equal(summary[5].net,800);
+  assert.equal(summary[3].separator,true);
+  assert.equal(summary[5].separator,true);
 });
 
 test("tax totals follow source end age, removal and reassignment without changing chart amounts", () => {

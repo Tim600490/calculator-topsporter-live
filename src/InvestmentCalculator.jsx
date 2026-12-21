@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import "./FreeWealthInput.css";
 import AdditionalIncomePanel from "./AdditionalIncomePanel";
-import { ADDITIONAL_INCOME_COLORS, TAX_SYSTEM_LABELS, incomeTooltipRows, incomeTotalsByTaxSystem, isConfiguredIncome, mergeAdditionalIncome, incomeChartTotal, incomeAgeTicks } from "./additionalIncome.js";
+import { ADDITIONAL_INCOME_COLORS, TAX_SYSTEM_LABELS, incomeTooltipRows, incomeTaxSummary, isConfiguredIncome, mergeAdditionalIncome, incomeChartTotal, incomeAgeTicks } from "./additionalIncome.js";
 import { ACCOUNT_COLORS, createFreeWealthAccount, projectAccount, accountLifeline, accountVisibleEndAge, accountGraphValue, monthlyDeposit, extraDeposit } from "./freeWealthAccounts";
 import { NEXT_GENERATION_COLORS, createNextGenerationAccount, athleteTimelineStartAge, nextGenerationTimeline } from "./nextGenerationAccounts";
 import {
@@ -59,37 +60,51 @@ const AnchoredBarTooltip = ({ point, label, left, top, formatCurrency }) => {
   );
 };
 
-const AnchoredIncomeTooltip = ({ point, label, left, top, formatCurrency }) => {
+const AnchoredIncomeTooltip = ({ point, label, left, top, formatCurrency, expanded = false, onClose }) => {
+  const closeRef = useRef(null);
+  useEffect(() => {
+    if (!expanded) return;
+    const previousFocus = document.activeElement;
+    closeRef.current?.focus();
+    return () => { if (previousFocus?.isConnected) previousFocus.focus(); };
+  }, [expanded]);
   if (!point) {
     return null;
   }
 
   const rows = incomeTooltipRows(point);
-  const totals = incomeTotalsByTaxSystem(rows);
-  const nlTotals = totals.filter(row => row.taxSystem !== "foreign").reduce((sum, row) => ({ gross: sum.gross + row.gross, net: sum.net + row.net }), { gross: 0, net: 0 });
+  const totals = incomeTaxSummary(rows);
   const hasNet = rows.some(row => row.taxBasis === "net");
 
-  return (
-    <div role="tooltip" className="income-tax-tooltip"
+  const content = (
+    <div role={expanded ? "dialog" : "tooltip"} aria-modal={expanded || undefined}
+      aria-label={`Jaarinkomsten op ${label} jaar`} className={`income-tax-tooltip${expanded ? " expanded" : ""}`}
+      onKeyDown={event => {
+        if (event.key === "Escape") { event.stopPropagation(); onClose?.(); }
+        if (expanded && event.key === "Tab") { event.preventDefault(); closeRef.current?.focus(); }
+      }}
       style={{
         backgroundColor: "rgba(45, 45, 45, 0.95)",
         color: "#fff",
         borderRadius: "6px",
-        padding: "8px 10px",
-        fontSize: "12px",
+        padding: expanded ? "24px" : "8px 10px",
+        fontSize: expanded ? "16px" : "12px",
         lineHeight: "1.35",
         boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
-        position: "absolute",
-        left,
-        top,
-        transform: "translate(-50%, calc(-100% - 3px))",
+        position: expanded ? "relative" : "absolute",
+        left: expanded ? undefined : left,
+        top: expanded ? undefined : top,
+        transform: expanded ? undefined : "translate(-50%, calc(-100% - 3px))",
         zIndex: 5,
-        width: "360px",
+        width: expanded ? "620px" : "360px",
         maxWidth: "calc(100vw - 32px)",
-        pointerEvents: "none"
+        maxHeight: expanded ? "calc(100dvh - 32px)" : undefined,
+        overflowY: expanded ? "auto" : undefined,
+        pointerEvents: expanded ? "auto" : "none"
       }}
     >
-      <div style={{ fontWeight: 700, marginBottom: "4px" }}>{label} jaar · Jaarinkomsten</div>
+      {expanded && <button type="button" className="income-tooltip-close" aria-label="Sluit jaarinkomsten" ref={closeRef} onClick={onClose}>×</button>}
+      <div style={{ fontWeight: 700, marginBottom: "4px", paddingRight: expanded ? "36px" : 0 }}>{label} jaar · Jaarinkomsten</div>
       {rows.length === 0 ? (
         <div style={{ color: "rgba(255,255,255,0.8)" }}>Geen uitkering</div>
       ) : (
@@ -98,7 +113,7 @@ const AnchoredIncomeTooltip = ({ point, label, left, top, formatCurrency }) => {
             <span style={{ width: "8px", height: "8px", flexShrink: 0, background: row.color }} />
             <span>
               {row.label}
-              <span style={{ fontSize: "10px", opacity: 0.85 }}> · {TAX_SYSTEM_LABELS[row.taxSystem]} · {row.taxBasis === "gross" ? "bruto" : "netto"}</span>: {formatCurrency(row.value)}
+              <span style={{ fontSize: expanded ? "13px" : "10px", opacity: 0.85 }}> · {TAX_SYSTEM_LABELS[row.taxSystem]} · {row.taxBasis === "gross" ? "bruto" : "netto"}</span>: {formatCurrency(row.value)}
             </span>
           </div>
         ))
@@ -107,15 +122,16 @@ const AnchoredIncomeTooltip = ({ point, label, left, top, formatCurrency }) => {
         <table className="income-tax-totals">
           <caption>Jaartotalen per belastingstelsel</caption>
           <thead><tr><th scope="col">Stelsel</th><th scope="col">Bruto</th>{hasNet && <th scope="col">Netto</th>}</tr></thead>
-          <tbody>{totals.map(row => <tr key={row.taxSystem}>
+          <tbody>{totals.map(row => <tr key={row.taxSystem} className={row.separator ? "income-tax-subtotal" : undefined}>
             <th scope="row">{row.label}</th><td>{formatCurrency(row.gross)}</td>{hasNet && <td>{formatCurrency(row.net)}</td>}
           </tr>)}</tbody>
-          <tfoot><tr><th scope="row">Totaal NL</th><td>{formatCurrency(nlTotals.gross)}</td>{hasNet && <td>{formatCurrency(nlTotals.net)}</td>}</tr></tfoot>
         </table>
         <div style={{ fontSize: "10px", opacity: .8, marginTop: "6px" }}>Geldstromen volgens gekozen indeling; geen berekend belastbaar inkomen.</div>
       </>}
+      {!expanded && <div style={{ fontSize: "10px", opacity: .8, marginTop: "6px" }}>Klik op de staaf om te vergroten</div>}
     </div>
   );
+  return expanded ? createPortal(<div className="income-tooltip-backdrop">{content}</div>, document.body) : content;
 };
 
 const AnchoredPotTooltip = ({ point, label, left, top, formatCurrency }) => {
@@ -124,7 +140,7 @@ const AnchoredPotTooltip = ({ point, label, left, top, formatCurrency }) => {
   }
 
   const rows = [
-    { key: "vrij", color: "#d2bb5d", label: "Vrij Vermogen Animo", value: point.vrij || 0, bruto: false, netto: true },
+    { key: "vrij", color: "#d2bb5d", label: "Vrij Vermogen Animo", value: point.vrij || 0, bruto: true },
     { key: "cfk", color: "#0d2a28", label: "CFK", value: point.cfk || 0, bruto: true },
     { key: "pensioen", color: "#6672a8", label: "Pensioen Animo", value: point.pensioen || 0, bruto: true },
     { key: "nextgen", color: "#ffa07a", label: "Next Generation Animo", value: point.nextgen || 0, netto: true }
@@ -515,6 +531,7 @@ const InvestmentCalculator = () => {
   const [hoveredIndex2, setHoveredIndex2] = useState(null);
   const [hoveredIndex3, setHoveredIndex3] = useState(null);
   const [hoveredIncomeIndex, setHoveredIncomeIndex] = useState(null);
+  const [pinnedIncomeIndex, setPinnedIncomeIndex] = useState(null);
   const [additionalIncomes, setAdditionalIncomes] = useState([]);
   const [hoveredPotIndex, setHoveredPotIndex] = useState(null);
   const chartContainerRef = useRef(null);
@@ -910,6 +927,7 @@ const InvestmentCalculator = () => {
   const applyDefaultPreset = () => {
     setAdditionalIncomes([]);
     setHoveredIncomeIndex(null);
+    setPinnedIncomeIndex(null);
     setCfkPot(0);
     setCfkReturnRate(2.5);
     setCfkDurationMonths(12);
@@ -2542,6 +2560,7 @@ const InvestmentCalculator = () => {
   const hasAdditionalIncome = additionalIncomes.some(isConfiguredIncome);
   const incomeChartEndAge = incomeChartData.at(-1)?.age ?? lifeline.maxAge;
   const hoveredIncomePoint = hoveredIncomeIndex != null ? incomeChartData[hoveredIncomeIndex] : null;
+  const pinnedIncomePoint = pinnedIncomeIndex != null ? incomeChartData[pinnedIncomeIndex] : null;
   const incomeTooltipAnchor = useMemo(() => {
     if (!hoveredIncomePoint || !incomeChartSize.width || !incomeChartSize.height || incomeChartData.length === 0) {
       return null;
@@ -4406,7 +4425,9 @@ const InvestmentCalculator = () => {
           <div>
             <div style={{ fontSize: "15px", fontWeight: 700, marginBottom: "8px" }}>Inkomensoverzicht per jaar</div>
             <div ref={incomeChartContainerRef} style={{ height: "220px", position: "relative" }}>
-              {hoveredIncomePoint && incomeTooltipAnchor ? (
+              {pinnedIncomePoint && <AnchoredIncomeTooltip point={pinnedIncomePoint} label={pinnedIncomePoint.age}
+                formatCurrency={formatCurrency} expanded onClose={() => { setPinnedIncomeIndex(null); setHoveredIncomeIndex(null); }} />}
+              {!pinnedIncomePoint && hoveredIncomePoint && incomeTooltipAnchor ? (
                 <AnchoredIncomeTooltip
                   point={hoveredIncomePoint}
                   label={hoveredIncomePoint.age}
@@ -4437,6 +4458,7 @@ const InvestmentCalculator = () => {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={incomeChartData}
+                  onClick={state => { if (Number.isInteger(state?.activeTooltipIndex) && incomeChartData[state.activeTooltipIndex]) setPinnedIncomeIndex(state.activeTooltipIndex); }}
                   margin={{ top: 10, right: 16, left: 0, bottom: 4 }}
                   onMouseLeave={() => setHoveredIncomeIndex(null)}
                 >

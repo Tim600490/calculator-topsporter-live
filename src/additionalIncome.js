@@ -48,6 +48,16 @@ export function incomeTotalsByTaxSystem(rows) {
   }));
 }
 
+export function incomeTaxSummary(rows) {
+  const totals = incomeTotalsByTaxSystem(rows);
+  const nl = totals.filter(row => row.taxSystem !== "foreign");
+  const foreign = totals.find(row => row.taxSystem === "foreign");
+  const subtotal = (key, label, values) => ({ taxSystem: key, label,
+    gross: values.reduce((sum, row) => sum + row.gross, 0),
+    net: values.reduce((sum, row) => sum + row.net, 0), separator: true });
+  return [...nl, subtotal("nl", "Totaal NL", nl), foreign, subtotal("total", "Totaal", totals)];
+}
+
 // Only the income chart is extended. External cash flows never become investment
 // balances and never change the athlete's life chart or the existing projections.
 export function mergeAdditionalIncome(baseRows, sources) {

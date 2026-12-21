@@ -13,9 +13,9 @@ export default function AdditionalIncomePanel({ sources, onChange, athleteStartA
   return (
     <div className="additional-income-panel">
       <button type="button" className="additional-income-toggle" aria-expanded={expanded}
+        aria-label="Aanvullende inkomsten"
         aria-controls="additional-income-content" onClick={() => setExpanded(value => !value)}>
         <span aria-hidden="true" className={expanded ? "additional-income-chevron expanded" : "additional-income-chevron"}>›</span>
-        <span>Aanvullende inkomsten</span>
         {configuredCount > 0 && <span className="additional-income-count">{configuredCount} {configuredCount === 1 ? "inkomstenbron ingesteld" : "inkomstenbronnen ingesteld"}</span>}
       </button>
       <div id="additional-income-content" hidden={!expanded}>
@@ -71,7 +71,6 @@ export default function AdditionalIncomePanel({ sources, onChange, athleteStartA
           );
         })}
         <button type="button" className="additional-income-add" onClick={addSource}>+ Inkomstenbron toevoegen</button>
-        <p className="additional-income-hint additional-income-footnote">Maandbedrag × 12 per leeftijdsjaar, inclusief de eindleeftijd. Zonder eindleeftijd loopt de bron door binnen de getoonde periode. Bruto en netto worden getoond zoals ingevoerd, zonder belastingberekening of indexatie.</p>
       </div>
     </div>
   );
