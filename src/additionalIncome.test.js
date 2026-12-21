@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { additionalIncomeAtAge, isConfiguredIncome, mergeAdditionalIncome, incomeChartTotal, incomeAgeTicks } from "./additionalIncome.js";
+import { additionalIncomeAtAge, isConfiguredIncome, mergeAdditionalIncome, incomeChartTotal, incomeAgeTicks, incomeTooltipRows, incomeTotalsByTaxSystem } from "./additionalIncome.js";
 
 const source = (patch = {}) => ({ id: "source-1", name: "Verhuur", monthlyAmount: 1300, taxBasis: "gross", fromAge: 30, toAge: "", ...patch });
 const baseRows = Array.from({ length: 61 }, (_, index) => ({ age: 28 + index, aow: index >= 40 ? 10000 : 0, cfk: 2000, vrij: 3000, pensioen: 4000 }));
@@ -11,7 +11,7 @@ test("monthly income is annualised without tax conversion, starting at athlete a
   const atStart = additionalIncomeAtAge([source()], 30);
   assert.equal(atStart.additionalGross, 15600);
   assert.equal(atStart.additionalNet, 0);
-  assert.deepEqual(atStart.additionalEntries, [{id:"source-1", name:"Verhuur", taxBasis:"gross", annualAmount:15600}]);
+  assert.deepEqual(atStart.additionalEntries, [{id:"source-1", name:"Verhuur", taxBasis:"gross", taxSystem:"box3", annualAmount:15600}]);
   assert.equal(additionalIncomeAtAge([source({taxBasis:"net"})], 30).additionalNet, 15600);
 });
 
@@ -35,7 +35,7 @@ test("overlapping sources preserve their names and gross/net classification", ()
 
 test("invalid or empty sources cannot produce chart values", () => {
   for (const patch of [{monthlyAmount:0},{monthlyAmount:-100},{monthlyAmount:NaN},{monthlyAmount:Infinity},
-    {toAge:29},{fromAge:-1},{fromAge:121},{fromAge:30.5},{toAge:121},{taxBasis:"unknown"}]) {
+    {toAge:29},{fromAge:-1},{fromAge:121},{fromAge:30.5},{toAge:121},{taxBasis:"unknown"},{taxSystem:"box4"}]) {
     const row = source(patch);
     assert.equal(isConfiguredIncome(row), false);
     assert.deepEqual(additionalIncomeAtAge([row],30), {additionalGross:0,additionalNet:0,additionalEntries:[]});
@@ -80,7 +80,49 @@ test("additional income is isolated to the income chart; the panel is initially 
   assert.ok(panel.includes('aria-expanded={expanded}'));
   assert.ok(panel.includes('onClick={() => setExpanded(value => !value)}'));
   assert.ok(!panel.includes('if (expanded)'));
-  assert.ok(app.includes('(point.additionalEntries || []).map'));
+  assert.ok(app.includes('incomeTooltipRows(point)'));
   assert.ok(app.includes('dataKey="additionalGross"'));
   assert.ok(app.includes('dataKey="additionalNet"'));
+});
+
+test("annual tooltip totals classify existing flows and keep gross, net and foreign income separate", () => {
+  const extras = additionalIncomeAtAge([
+    source({taxSystem:"box1", monthlyAmount:100}),
+    source({id:"net",taxSystem:"box1",taxBasis:"net",monthlyAmount:50}),
+    source({id:"dividend",taxSystem:"box2",monthlyAmount:200}),
+    source({id:"rent",taxSystem:"box3",monthlyAmount:300}),
+    source({id:"foreign",taxSystem:"foreign",monthlyAmount:400})
+  ],30);
+  const rows = incomeTooltipRows({cfk:10000,pensioen:20000,aow:15000,vrij:6000,nextgen:1000,...extras});
+  assert.deepEqual(incomeTotalsByTaxSystem(rows), [
+    {taxSystem:"box1",label:"Box 1",gross:46200,net:600},
+    {taxSystem:"box2",label:"Box 2",gross:2400,net:0},
+    {taxSystem:"box3",label:"Box 3",gross:10600,net:0},
+    {taxSystem:"foreign",label:"Buiten NL",gross:4800,net:0}
+  ]);
+  assert.equal(rows.find(row => row.key === "vrij").taxBasis,"gross");
+  assert.equal(rows.find(row => row.key === "nextgen").taxBasis,"gross");
+});
+
+test("two free accounts can belong to different boxes without counting combined income twice", () => {
+  const point = { vrij:9000, freeIncomeEntries:[
+    {id:"free-1",name:"BV",taxSystem:"box2",annualAmount:3000,color:"gold"},
+    {id:"free-2",name:"Privé",taxSystem:"box3",annualAmount:6000,color:"gold"}
+  ] };
+  const before = structuredClone(point);
+  const totals = incomeTotalsByTaxSystem(incomeTooltipRows(point));
+  assert.equal(totals.find(row => row.taxSystem === "box2").gross,3000);
+  assert.equal(totals.find(row => row.taxSystem === "box3").gross,6000);
+  assert.equal(totals.reduce((sum,row) => sum + row.gross + row.net,0),9000);
+  assert.deepEqual(point,before);
+});
+
+test("tax totals follow source end age, removal and reassignment without changing chart amounts", () => {
+  const rental = source({taxSystem:"box2",toAge:30});
+  const totalsAt = (sources, age) => incomeTotalsByTaxSystem(incomeTooltipRows(additionalIncomeAtAge(sources,age)));
+  assert.equal(totalsAt([rental],30)[1].gross,15600);
+  assert.equal(totalsAt([rental],31)[1].gross,0);
+  assert.equal(totalsAt([],30)[1].gross,0);
+  assert.equal(totalsAt([{...rental,taxSystem:"foreign"}],30)[3].gross,15600);
+  assert.equal(incomeChartTotal(additionalIncomeAtAge([rental],30)),incomeChartTotal(additionalIncomeAtAge([{...rental,taxSystem:"foreign"}],30)));
 });

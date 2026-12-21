@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import "./FreeWealthInput.css";
 import AdditionalIncomePanel from "./AdditionalIncomePanel";
-import { ADDITIONAL_INCOME_COLORS, isConfiguredIncome, mergeAdditionalIncome, incomeChartTotal, incomeAgeTicks } from "./additionalIncome.js";
+import { ADDITIONAL_INCOME_COLORS, TAX_SYSTEM_LABELS, incomeTooltipRows, incomeTotalsByTaxSystem, isConfiguredIncome, mergeAdditionalIncome, incomeChartTotal, incomeAgeTicks } from "./additionalIncome.js";
 import { ACCOUNT_COLORS, createFreeWealthAccount, projectAccount, accountLifeline, accountVisibleEndAge, accountGraphValue, monthlyDeposit, extraDeposit } from "./freeWealthAccounts";
 import { NEXT_GENERATION_COLORS, createNextGenerationAccount, athleteTimelineStartAge, nextGenerationTimeline } from "./nextGenerationAccounts";
 import {
@@ -64,20 +64,13 @@ const AnchoredIncomeTooltip = ({ point, label, left, top, formatCurrency }) => {
     return null;
   }
 
-  const rows = [
-    { key: "vrij", color: "#d2bb5d", label: "Vrij Vermogen Animo", value: point.vrij || 0, bruto: false, netto: true },
-    { key: "cfk", color: "#0d2a28", label: "CFK", value: point.cfk || 0, bruto: true },
-    { key: "pensioen", color: "#6672a8", label: "Pensioen Animo", value: point.pensioen || 0, bruto: true },
-    { key: "aow", color: "#c0c0c0", label: "AOW", value: point.aow || 0, bruto: true },
-    { key: "nextgen", color: "#ffa07a", label: "Next Generation Animo", value: point.nextgen || 0, netto: true },
-    ...(point.additionalEntries || []).map(entry => ({
-      key: `additional-${entry.id}`, color: ADDITIONAL_INCOME_COLORS[entry.taxBasis],
-      label: entry.name, value: entry.annualAmount, bruto: entry.taxBasis === "gross", netto: entry.taxBasis === "net"
-    }))
-  ].filter((row) => row.value > 0);
+  const rows = incomeTooltipRows(point);
+  const totals = incomeTotalsByTaxSystem(rows);
+  const nlTotals = totals.filter(row => row.taxSystem !== "foreign").reduce((sum, row) => ({ gross: sum.gross + row.gross, net: sum.net + row.net }), { gross: 0, net: 0 });
+  const hasNet = rows.some(row => row.taxBasis === "net");
 
   return (
-    <div
+    <div role="tooltip" className="income-tax-tooltip"
       style={{
         backgroundColor: "rgba(45, 45, 45, 0.95)",
         color: "#fff",
@@ -91,24 +84,36 @@ const AnchoredIncomeTooltip = ({ point, label, left, top, formatCurrency }) => {
         top,
         transform: "translate(-50%, calc(-100% - 3px))",
         zIndex: 5,
-        whiteSpace: "nowrap"
+        width: "360px",
+        maxWidth: "calc(100vw - 32px)",
+        pointerEvents: "none"
       }}
     >
-      <div style={{ fontWeight: 700, marginBottom: "4px" }}>{label}</div>
+      <div style={{ fontWeight: 700, marginBottom: "4px" }}>{label} jaar · Jaarinkomsten</div>
       {rows.length === 0 ? (
         <div style={{ color: "rgba(255,255,255,0.8)" }}>Geen uitkering</div>
       ) : (
         rows.map((row) => (
           <div key={row.key} style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "2px" }}>
-            <span style={{ width: "8px", height: "8px", background: row.color }} />
+            <span style={{ width: "8px", height: "8px", flexShrink: 0, background: row.color }} />
             <span>
               {row.label}
-              {row.bruto ? <span style={{ fontSize: "10px", opacity: 0.85 }}> bruto</span> : ""}
-              {row.netto ? <span style={{ fontSize: "10px", opacity: 0.85 }}> netto</span> : ""}: {formatCurrency(row.value)}
+              <span style={{ fontSize: "10px", opacity: 0.85 }}> · {TAX_SYSTEM_LABELS[row.taxSystem]} · {row.taxBasis === "gross" ? "bruto" : "netto"}</span>: {formatCurrency(row.value)}
             </span>
           </div>
         ))
       )}
+      {rows.length > 0 && <>
+        <table className="income-tax-totals">
+          <caption>Jaartotalen per belastingstelsel</caption>
+          <thead><tr><th scope="col">Stelsel</th><th scope="col">Bruto</th>{hasNet && <th scope="col">Netto</th>}</tr></thead>
+          <tbody>{totals.map(row => <tr key={row.taxSystem}>
+            <th scope="row">{row.label}</th><td>{formatCurrency(row.gross)}</td>{hasNet && <td>{formatCurrency(row.net)}</td>}
+          </tr>)}</tbody>
+          <tfoot><tr><th scope="row">Totaal NL</th><td>{formatCurrency(nlTotals.gross)}</td>{hasNet && <td>{formatCurrency(nlTotals.net)}</td>}</tr></tfoot>
+        </table>
+        <div style={{ fontSize: "10px", opacity: .8, marginTop: "6px" }}>Geldstromen volgens gekozen indeling; geen berekend belastbaar inkomen.</div>
+      </>}
     </div>
   );
 };
@@ -1940,6 +1945,10 @@ const InvestmentCalculator = () => {
         aow: aowIncome,
         cfk: cfkIncome,
         vrij: freeIncome,
+        freeIncomeEntries: freeWealthAccounts.map((account, index) => ({
+          id: account.id, name: freeWealthAccounts.length === 1 ? "Vrij Vermogen Animo" : account.name,
+          color: ACCOUNT_COLORS[index], taxSystem: account.taxSystem ?? "box3", annualAmount: accountPoints[index]?.income ?? 0
+        })),
         pensioen: pensionIncome
       });
 
@@ -2547,7 +2556,9 @@ const InvestmentCalculator = () => {
     }
 
     const step = plotWidth / incomeChartData.length;
-    const left = margin.left + yAxisWidth + step * hoveredIncomeIndex + step / 2;
+    const rawLeft = margin.left + yAxisWidth + step * hoveredIncomeIndex + step / 2;
+    const halfTooltipWidth = Math.min(180, incomeChartSize.width / 2);
+    const left = Math.max(halfTooltipWidth, Math.min(incomeChartSize.width - halfTooltipWidth, rawLeft));
     const maxTotal = Math.max(
       ...incomeChartData.map(incomeChartTotal),
       1
@@ -4045,7 +4056,7 @@ const InvestmentCalculator = () => {
               <span>Vrij Vermogen Animo</span>
               <span style={{ width: "14px", height: "3px", backgroundColor: "#d2bb5d", borderRadius: "2px" }} />
             </button>
-            <div style={{ fontSize: "12px", color: "#6B7280" }}>Verwacht eindresultaat (box 2 / 3)</div>
+            <div style={{ fontSize: "12px", color: "#6B7280" }}>Verwacht eindresultaat (bruto - box 2 / 3)</div>
             {freeWealthAccounts.length === 1 && <div style={{ fontSize: "16px", fontWeight: 700, marginTop: "6px" }}>
               {formatCurrency(freeWealthExpectedEndResult)}
             </div>}
@@ -4065,6 +4076,12 @@ const InvestmentCalculator = () => {
                 </label>
               </div>
             )}
+            <label className="free-wealth-tax-system">Belastingstelsel{freeWealthAccounts.length > 1 ? ` · ${currentFreeWealthAccount.name}` : ""}
+              <select aria-label="Belastingstelsel Vrij Vermogen" value={currentFreeWealthAccount.taxSystem ?? "box3"}
+                onChange={event => bindAccountField("taxSystem")[1](event.target.value)}>
+                <option value="box2">Box 2</option><option value="box3">Box 3</option>
+              </select>
+            </label>
             <div style={{ fontSize: "12px", color: "#6B7280", marginTop: "10px", marginBottom: "6px" }}>Uitkering{freeWealthAccounts.length > 1 ? ` · ${currentFreeWealthAccount.name}` : ""}</div>
             {freeWealthPayouts.map((row, idx) => (
               <div
@@ -4366,7 +4383,7 @@ const InvestmentCalculator = () => {
               <span>Next Generation Animo</span>
               <span style={{ width: "14px", height: "3px", backgroundColor: "#ffa07a", borderRadius: "2px" }} />
             </div>
-            <div style={{ fontSize: "12px", color: "#6B7280" }}>Verwacht eindresultaat (netto)</div>
+            <div style={{ fontSize: "12px", color: "#6B7280" }}>Verwacht eindresultaat (bruto - box 3)</div>
             <div className="free-wealth-card-breakdown">
               {nextGenerationAccounts.map((account, index) => (
                 <div key={account.id}>

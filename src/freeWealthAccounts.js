@@ -6,7 +6,7 @@ export const phaseEndKey = (index) => index === 0 ? "phase1Years" : `phase${inde
 
 export function createFreeWealthAccount(index = 0) {
   const account = {
-    id: `free-${index + 1}`, name: `Rekening ${index + 1}`,
+    id: `free-${index + 1}`, name: `Rekening ${index + 1}`, taxSystem: "box3",
     startAmount: 0, startAge: 18, investmentHorizon: 20, profile: "Gedreven",
     startDepositsInYear2: false,
     oneTimeExtras: Array.from({ length: 6 }, () => ({ amount: 0, year: 0, month: 0 })),

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { isConfiguredIncome } from "./additionalIncome.js";
+import { isConfiguredIncome, TAX_SYSTEM_LABELS } from "./additionalIncome.js";
 import "./AdditionalIncomePanel.css";
 
 export default function AdditionalIncomePanel({ sources, onChange, athleteStartAge, NumberInput }) {
@@ -7,7 +7,7 @@ export default function AdditionalIncomePanel({ sources, onChange, athleteStartA
   const configuredCount = sources.filter(isConfiguredIncome).length;
   const updateSource = (id, patch) => onChange(rows => rows.map(row => row.id === id ? { ...row, ...patch } : row));
   const addSource = () => onChange(rows => [...rows, {
-    id: crypto.randomUUID(), name: "", monthlyAmount: 0, taxBasis: "gross", fromAge: athleteStartAge, toAge: ""
+    id: crypto.randomUUID(), name: "", monthlyAmount: 0, taxBasis: "gross", taxSystem: "box3", fromAge: athleteStartAge, toAge: ""
   }]);
 
   return (
@@ -21,7 +21,7 @@ export default function AdditionalIncomePanel({ sources, onChange, athleteStartA
       <div id="additional-income-content" hidden={!expanded}>
         <p className="additional-income-hint">Inkomsten buiten Animo, op basis van de leeftijd van de sporter. Inklappen verandert de berekening niet.</p>
         <div className="additional-income-columns" aria-hidden="true">
-          <span>Inkomstenbron</span><span>Bedrag p/m</span><span>Bruto / netto</span><span>Leeftijd vanaf</span><span>Leeftijd t/m</span><span />
+          <span>Inkomstenbron</span><span>Bedrag p/m</span><span>Bruto / netto</span><span>Belastingstelsel</span><span>Leeftijd vanaf</span><span>Leeftijd t/m</span><span />
         </div>
         {sources.map((source, index) => {
           const invalidRange = source.toAge !== "" && source.toAge < source.fromAge;
@@ -43,6 +43,12 @@ export default function AdditionalIncomePanel({ sources, onChange, athleteStartA
                   <select aria-label={`Inkomstenbron ${index + 1} bruto of netto`} value={source.taxBasis}
                     onChange={event => updateSource(source.id, { taxBasis: event.target.value })}>
                     <option value="gross">Bruto</option><option value="net">Netto</option>
+                  </select>
+                </label>
+                <label><span className="additional-income-mobile-label">Belastingstelsel</span>
+                  <select aria-label={`Inkomstenbron ${index + 1} belastingstelsel`} value={source.taxSystem ?? "box3"}
+                    onChange={event => updateSource(source.id, { taxSystem: event.target.value })}>
+                    {Object.entries(TAX_SYSTEM_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
                 <label><span className="additional-income-mobile-label">Leeftijd vanaf</span>

@@ -1,8 +1,10 @@
 export const ADDITIONAL_INCOME_COLORS = { gross: "#26877e", net: "#82bdb4" };
+export const TAX_SYSTEM_LABELS = { box1: "Box 1", box2: "Box 2", box3: "Box 3", foreign: "Buiten NL" };
 
 export function isConfiguredIncome(source) {
   return Number.isFinite(source.monthlyAmount) && source.monthlyAmount > 0 &&
     ["gross", "net"].includes(source.taxBasis) &&
+    Object.hasOwn(TAX_SYSTEM_LABELS, source.taxSystem ?? "box3") &&
     Number.isInteger(source.fromAge) && source.fromAge >= 0 && source.fromAge <= 120 &&
     (source.toAge === "" || (Number.isInteger(source.toAge) && source.toAge >= source.fromAge && source.toAge <= 120));
 }
@@ -15,6 +17,7 @@ export function additionalIncomeAtAge(sources, age) {
       id: source.id,
       name: source.name.trim() || `Inkomstenbron ${index + 1}`,
       taxBasis: source.taxBasis,
+      taxSystem: source.taxSystem ?? "box3",
       annualAmount: source.monthlyAmount * 12
     }];
   });
@@ -23,6 +26,26 @@ export function additionalIncomeAtAge(sources, age) {
     additionalNet: entries.filter(row => row.taxBasis === "net").reduce((sum, row) => sum + row.annualAmount, 0),
     additionalEntries: entries
   };
+}
+
+export function incomeTooltipRows(point) {
+  const freeRows = point.freeIncomeEntries ?? [{ id: "vrij", name: "Vrij Vermogen Animo", annualAmount: point.vrij || 0, taxSystem: "box3", color: "#d2bb5d" }];
+  return [
+    ...freeRows.map(entry => ({ key: entry.id, label: entry.name, color: entry.color, value: entry.annualAmount, taxSystem: entry.taxSystem, taxBasis: "gross" })),
+    { key: "cfk", label: "CFK", color: "#0d2a28", value: point.cfk || 0, taxSystem: "box1", taxBasis: "gross" },
+    { key: "pensioen", label: "Pensioen Animo", color: "#6672a8", value: point.pensioen || 0, taxSystem: "box1", taxBasis: "gross" },
+    { key: "aow", label: "AOW", color: "#c0c0c0", value: point.aow || 0, taxSystem: "box1", taxBasis: "gross" },
+    { key: "nextgen", label: "Next Generation Animo", color: "#ffa07a", value: point.nextgen || 0, taxSystem: "box3", taxBasis: "gross" },
+    ...(point.additionalEntries || []).map(entry => ({ key: `additional-${entry.id}`, label: entry.name, color: ADDITIONAL_INCOME_COLORS[entry.taxBasis], value: entry.annualAmount, taxSystem: entry.taxSystem, taxBasis: entry.taxBasis }))
+  ].filter(row => row.value > 0);
+}
+
+export function incomeTotalsByTaxSystem(rows) {
+  return Object.entries(TAX_SYSTEM_LABELS).map(([taxSystem, label]) => ({
+    taxSystem, label,
+    gross: rows.filter(row => row.taxSystem === taxSystem && row.taxBasis === "gross").reduce((sum, row) => sum + row.value, 0),
+    net: rows.filter(row => row.taxSystem === taxSystem && row.taxBasis === "net").reduce((sum, row) => sum + row.value, 0)
+  }));
 }
 
 // Only the income chart is extended. External cash flows never become investment
