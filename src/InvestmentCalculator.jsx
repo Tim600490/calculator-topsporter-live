@@ -342,7 +342,7 @@ const formatPhaseDurationSummary = (durationInYears) => {
   const months = totalMonths % 12;
   if (years === 0) return `${months} maand${months === 1 ? "" : "en"}`;
   if (months === 0) return `${years} jaar`;
-  return `${years} jaar en ${months} maanden`;
+  return `${years} jaar en ${months} maand${months === 1 ? "" : "en"}`;
 };
 const parsePhaseDuration = (rawValue) => {
   const match = String(rawValue).trim().match(/^(\d{1,2})(?:,(\d{1,2}))?$/);
@@ -3979,12 +3979,14 @@ const InvestmentCalculator = () => {
               <div style={{ fontSize: "12px", color: "#6B7280" }}>
                 Start uitkering: {cfkStartAge} jaar
               </div>
-              <label style={{ fontSize: "12px", color: "#6B7280", marginTop: "8px", display: "block" }}>
-                Uitkeringsduur (maanden)
+              <label htmlFor="cfk-duration" style={{ fontSize: "12px", color: "#6B7280", marginTop: "8px", display: "block" }}>
+                Uitkeringsduur
               </label>
               <input
+                id="cfk-duration"
                 className="cfk-duration-slider"
                 type="range"
+                aria-valuetext={formatPhaseDurationSummary(cfkDurationMonths / 12)}
                 min={cfkDurationRange.min}
                 max={cfkDurationRange.max}
                 step="1"
@@ -4009,7 +4011,7 @@ const InvestmentCalculator = () => {
                   cursor: "pointer"
                 }}
               />
-              <div style={{ fontSize: "12px", color: "#6B7280", textAlign: "right" }}>{cfkDurationMonths} mnd</div>
+              <div style={{ fontSize: "12px", color: "#6B7280", textAlign: "right" }}>{formatPhaseDurationSummary(cfkDurationMonths / 12)}</div>
             </div>
           </div>
 
