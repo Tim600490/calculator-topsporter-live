@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import "./FreeWealthInput.css";
+import AdditionalIncomePanel from "./AdditionalIncomePanel";
+import { ADDITIONAL_INCOME_COLORS, isConfiguredIncome, mergeAdditionalIncome, incomeChartTotal, incomeAgeTicks } from "./additionalIncome.js";
 import { ACCOUNT_COLORS, createFreeWealthAccount, projectAccount, accountLifeline, accountVisibleEndAge, accountGraphValue, monthlyDeposit, extraDeposit } from "./freeWealthAccounts";
 import { NEXT_GENERATION_COLORS, createNextGenerationAccount, athleteTimelineStartAge, nextGenerationTimeline } from "./nextGenerationAccounts";
 import {
@@ -67,7 +69,11 @@ const AnchoredIncomeTooltip = ({ point, label, left, top, formatCurrency }) => {
     { key: "cfk", color: "#0d2a28", label: "CFK", value: point.cfk || 0, bruto: true },
     { key: "pensioen", color: "#6672a8", label: "Pensioen Animo", value: point.pensioen || 0, bruto: true },
     { key: "aow", color: "#c0c0c0", label: "AOW", value: point.aow || 0, bruto: true },
-    { key: "nextgen", color: "#ffa07a", label: "Next Generation Animo", value: point.nextgen || 0, netto: true }
+    { key: "nextgen", color: "#ffa07a", label: "Next Generation Animo", value: point.nextgen || 0, netto: true },
+    ...(point.additionalEntries || []).map(entry => ({
+      key: `additional-${entry.id}`, color: ADDITIONAL_INCOME_COLORS[entry.taxBasis],
+      label: entry.name, value: entry.annualAmount, bruto: entry.taxBasis === "gross", netto: entry.taxBasis === "net"
+    }))
   ].filter((row) => row.value > 0);
 
   return (
@@ -504,6 +510,7 @@ const InvestmentCalculator = () => {
   const [hoveredIndex2, setHoveredIndex2] = useState(null);
   const [hoveredIndex3, setHoveredIndex3] = useState(null);
   const [hoveredIncomeIndex, setHoveredIncomeIndex] = useState(null);
+  const [additionalIncomes, setAdditionalIncomes] = useState([]);
   const [hoveredPotIndex, setHoveredPotIndex] = useState(null);
   const chartContainerRef = useRef(null);
   const chartContainerRef2 = useRef(null);
@@ -896,6 +903,8 @@ const InvestmentCalculator = () => {
   };
 
   const applyDefaultPreset = () => {
+    setAdditionalIncomes([]);
+    setHoveredIncomeIndex(null);
     setCfkPot(0);
     setCfkReturnRate(2.5);
     setCfkDurationMonths(12);
@@ -2519,9 +2528,13 @@ const InvestmentCalculator = () => {
     lifelineChartView.xDomain,
     lifelineZoomMode
   ]);
-  const hoveredIncomePoint = hoveredIncomeIndex != null ? lifeline.incomeData[hoveredIncomeIndex] : null;
+  const incomeChartData = useMemo(() => mergeAdditionalIncome(lifeline.incomeData, additionalIncomes), [lifeline.incomeData, additionalIncomes]);
+  const incomeChartTicks = useMemo(() => incomeAgeTicks(incomeChartData), [incomeChartData]);
+  const hasAdditionalIncome = additionalIncomes.some(isConfiguredIncome);
+  const incomeChartEndAge = incomeChartData.at(-1)?.age ?? lifeline.maxAge;
+  const hoveredIncomePoint = hoveredIncomeIndex != null ? incomeChartData[hoveredIncomeIndex] : null;
   const incomeTooltipAnchor = useMemo(() => {
-    if (!hoveredIncomePoint || !incomeChartSize.width || !incomeChartSize.height || lifeline.incomeData.length === 0) {
+    if (!hoveredIncomePoint || !incomeChartSize.width || !incomeChartSize.height || incomeChartData.length === 0) {
       return null;
     }
 
@@ -2533,21 +2546,17 @@ const InvestmentCalculator = () => {
       return null;
     }
 
-    const step = plotWidth / lifeline.incomeData.length;
+    const step = plotWidth / incomeChartData.length;
     const left = margin.left + yAxisWidth + step * hoveredIncomeIndex + step / 2;
     const maxTotal = Math.max(
-      ...lifeline.incomeData.map((row) => (row.aow || 0) + (row.cfk || 0) + (row.vrij || 0) + (row.pensioen || 0)),
+      ...incomeChartData.map(incomeChartTotal),
       1
     );
-    const total =
-      (hoveredIncomePoint.aow || 0) +
-      (hoveredIncomePoint.cfk || 0) +
-      (hoveredIncomePoint.vrij || 0) +
-      (hoveredIncomePoint.pensioen || 0);
+    const total = incomeChartTotal(hoveredIncomePoint);
     const top = margin.top + (1 - total / maxTotal) * plotHeight;
 
     return { left, top };
-  }, [hoveredIncomePoint, incomeChartSize.width, incomeChartSize.height, lifeline.incomeData, hoveredIncomeIndex]);
+  }, [hoveredIncomePoint, incomeChartSize.width, incomeChartSize.height, incomeChartData, hoveredIncomeIndex]);
   const hoveredPotPoint = hoveredPotIndex != null ? lifeline.potData[hoveredPotIndex] : null;
   const potTooltipAnchor = useMemo(() => {
     if (!hoveredPotPoint || !potChartSize.width || !potChartSize.height || lifeline.potData.length === 0) {
@@ -2640,7 +2649,7 @@ const InvestmentCalculator = () => {
     const marginLeft = 0;
     const marginRight = 16;
     const yAxisWidth = 60;
-    const span = Math.max(1, lifeline.maxAge - timelineStartAge);
+    const span = Math.max(1, incomeChartEndAge - timelineStartAge);
     const plotWidth = incomeChartSize.width - marginLeft - marginRight - yAxisWidth;
     const centerAge = (incomeCareerPhaseStart + incomeCareerPhaseEnd) / 2;
     const ratio = (centerAge - timelineStartAge) / span;
@@ -4373,6 +4382,9 @@ const InvestmentCalculator = () => {
 
         </div>
 
+        <AdditionalIncomePanel sources={additionalIncomes} onChange={setAdditionalIncomes}
+          athleteStartAge={timelineStartAge} NumberInput={FreeWealthNumberInput} />
+
         <div style={{ marginTop: "24px", display: "grid", gap: "20px" }}>
           <div>
             <div style={{ fontSize: "15px", fontWeight: 700, marginBottom: "8px" }}>Inkomensoverzicht per jaar</div>
@@ -4407,7 +4419,7 @@ const InvestmentCalculator = () => {
               )}
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
-                  data={lifeline.incomeData}
+                  data={incomeChartData}
                   margin={{ top: 10, right: 16, left: 0, bottom: 4 }}
                   onMouseLeave={() => setHoveredIncomeIndex(null)}
                 >
@@ -4427,7 +4439,7 @@ const InvestmentCalculator = () => {
                   )}
                   <XAxis
                     dataKey="age"
-                    ticks={lifelineTicks}
+                    ticks={incomeChartTicks}
                     interval={0}
                     tick={{ fontSize: 11, fill: "#6B7280" }}
                   />
@@ -4450,9 +4462,18 @@ const InvestmentCalculator = () => {
                   />
                   <Bar dataKey="cfk" stackId="income" fill="#0d2a28" onMouseOver={(_, index) => setHoveredIncomeIndex(index)} />
                   <Bar dataKey="vrij" stackId="income" fill="#d2bb5d" onMouseOver={(_, index) => setHoveredIncomeIndex(index)} />
+                  {hasAdditionalIncome && <Bar name="Aanvullend bruto" dataKey="additionalGross" stackId="income" fill={ADDITIONAL_INCOME_COLORS.gross} onMouseOver={(_, index) => setHoveredIncomeIndex(index)} />}
+                  {hasAdditionalIncome && <Bar name="Aanvullend netto" dataKey="additionalNet" stackId="income" fill={ADDITIONAL_INCOME_COLORS.net} onMouseOver={(_, index) => setHoveredIncomeIndex(index)} />}
                 </BarChart>
               </ResponsiveContainer>
             </div>
+            {hasAdditionalIncome && <>
+              <div className="additional-income-legend" aria-label="Legenda aanvullende inkomsten">
+                <span><i style={{ background: ADDITIONAL_INCOME_COLORS.gross }} />Aanvullend bruto</span>
+                <span><i style={{ background: ADDITIONAL_INCOME_COLORS.net }} />Aanvullend netto</span>
+              </div>
+              <p className="additional-income-chart-note">Bedragen per jaar, bruto/netto zoals ingevoerd. De gestapelde bedragen zijn geen berekend netto besteedbaar inkomen.</p>
+            </>}
           </div>
           <div>
             <div style={{ fontSize: "15px", fontWeight: 700, marginBottom: "8px" }}>

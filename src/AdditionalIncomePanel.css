@@ -1,0 +1,35 @@
+.additional-income-panel { width: 100%; margin-top: 16px; border-top: 1px solid #e1dccb; color: #111827; }
+.additional-income-panel * { box-sizing: border-box; }
+.additional-income-toggle { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; padding: 11px 0; border: 0; background: transparent; color: #656a64; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.additional-income-toggle:hover { color: #0d2a28; }
+.additional-income-chevron { font-size: 22px; line-height: 16px; transition: transform 120ms; }
+.additional-income-chevron.expanded { transform: rotate(90deg); }
+.additional-income-count { margin-left: auto; font-size: 12px; color: #26877e; }
+#additional-income-content { padding: 4px 14px 12px; border: 1px solid #e1dccb; border-radius: 8px; background: #fff; }
+.additional-income-hint { color: #626b70; font-size: 12px; line-height: 1.5; margin: 10px 0 16px; }
+.additional-income-columns, .additional-income-row { display: grid; grid-template-columns: minmax(150px, 2fr) minmax(110px, 1fr) minmax(95px, .8fr) minmax(95px, .8fr) minmax(110px, .9fr) 32px; gap: 12px; align-items: center; }
+.additional-income-columns { font-size: 12px; color: #626b70; margin-bottom: 8px; }
+.additional-income-source + .additional-income-source { margin-top: 10px; }
+.additional-income-row label { min-width: 0; }
+.additional-income-row input, .additional-income-row select { width: 100%; height: 34px; min-width: 0; padding: 6px 8px; border: 1px solid #d2bb5d; border-radius: 6px; background: #fff; color: #111827; font: inherit; font-size: 13px; }
+.additional-income-money { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.additional-income-money input { flex: 1; }
+.additional-income-mobile-label { display: none; }
+.additional-income-remove { height: 32px; width: 32px; border: 1px solid #e1dccb; border-radius: 6px; background: #fff; color: #6b7280; font-size: 22px; cursor: pointer; }
+.additional-income-add { margin-top: 12px; padding: 6px 0; border: 0; background: transparent; color: #0d2a28; font: inherit; font-size: 13px; cursor: pointer; }
+.additional-income-footnote { margin-bottom: 0; }
+.additional-income-error { color: #a13724; font-size: 12px; margin: 7px 0 0; }
+.additional-income-panel :is(input, select, button):focus-visible { outline: 2px solid #0d2a28; outline-offset: 2px; }
+.additional-income-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 0; font-size: 12px; color: #4b5563; }
+.additional-income-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.additional-income-legend i { width: 10px; height: 10px; border-radius: 2px; }
+.additional-income-chart-note { font-size: 12px; color: #626b70; margin: 6px 0 0; }
+@media (max-width: 900px) {
+  .additional-income-columns { display: none; }
+  .additional-income-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .additional-income-row label:first-child { grid-column: 1 / -1; }
+  .additional-income-mobile-label { display: block; font-size: 12px; color: #626b70; margin-bottom: 5px; }
+  .additional-income-source + .additional-income-source { margin-top: 14px; padding-top: 14px; border-top: 1px solid #eeeae0; }
+  .additional-income-remove { justify-self: end; grid-column: 2; width: 40px; height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .additional-income-chevron { transition: none; } }
