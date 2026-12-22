@@ -16,10 +16,10 @@ export default function AdditionalIncomePanel({ sources, onChange, athleteStartA
         aria-label="Aanvullende inkomsten"
         aria-controls="additional-income-content" onClick={() => setExpanded(value => !value)}>
         <span aria-hidden="true" className={expanded ? "additional-income-chevron expanded" : "additional-income-chevron"}>›</span>
+        <span>Aanvullende inkomsten</span>
         {configuredCount > 0 && <span className="additional-income-count">{configuredCount} {configuredCount === 1 ? "inkomstenbron ingesteld" : "inkomstenbronnen ingesteld"}</span>}
       </button>
       <div id="additional-income-content" hidden={!expanded}>
-        <p className="additional-income-hint">Inkomsten buiten Animo, op basis van de leeftijd van de sporter. Inklappen verandert de berekening niet.</p>
         <div className="additional-income-columns" aria-hidden="true">
           <span>Inkomstenbron</span><span>Bedrag p/m</span><span>Bruto / netto</span><span>Belastingstelsel</span><span>Leeftijd vanaf</span><span>Leeftijd t/m</span><span />
         </div>
